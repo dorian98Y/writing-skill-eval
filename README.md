@@ -2,7 +2,7 @@
 
 English | [中文](README.zh-CN.md)
 
-**What it is.** A release gate for a scientific-writing pipeline, built on 18 machine-checkable standards and an endpoint-level cross-family blind review. It generates no prose. It answers one question: may this version ship, and can the numbers behind that decision be trusted?
+**What it is.** A release gate for a scientific-writing pipeline, built on 18 machine-checkable standards and an endpoint-level cross-family blind review. It generates no prose. It answers one question: may this version ship, and can the numbers behind that decision be trusted? It is built this way because prompt-level iteration stops separating strong models: what separates them is whether the pipeline clears a fixed bar.
 
 **What you get.** One verdict (`RELEASE_READY`, `CONDITIONAL_PASS` or `REJECT`), an exit code, and a `verdict.json` in which every standard carries the values it measured, the threshold it was compared against, and the artifact those numbers came from.
 
@@ -30,6 +30,10 @@ English | [中文](README.zh-CN.md)
 | 6.2 | **Blind review, gain.** The new version beats both a bare model and the previous version on net win and weighted delta, with ties counted. | P0 | vs bare model NetWin ≥ +0.50 and Δ ≥ +3.5/35; vs previous version ≥ +0.20 and Δ ≥ +1.5/35; ML Δ ≥ −0.5 and win+tie ≥ 66% |
 | 6.3 | **Journal fidelity, external anchor.** Output sits close to published text on distribution and human gap, with the claims-match-evidence dimension above 4.0. | P1 | `D_IQR ≤ 1.25`; `human_gap ≤ 3.0/35`; `parity_dim_ratio ≥ 3/7`; M7 ≥ 4.0 with no paper < 3.5 |
 | 6.4 | **Runtime closure.** What the skill claims to load and run matches what it actually loads and runs, with no cross-track reads. | P0/P1 | self-report vs execution mismatch = 0; required reads ≥ 95%; cross-track reads = 0; checkers actually executed 100% |
+
+## Why a gate, not more prompting
+
+Writing skills are usually iterated by editing prompts, and with a strong model those edits always produce plausible prose. Plausible is not measurable: the next version looks better and nothing in the output says whether it is. A fixed standard changes the loop. Each iteration is judged against the same thresholds by auditors that leave `measured` and `threshold` behind, so two versions are comparable and a failure names the standard to fix. The stronger the model, the less prompt craft separates versions; what separates them is whether the pipeline clears the same bar every time. That is why this repository ships standards and a gate rather than a prompt library.
 
 ## How it works
 
