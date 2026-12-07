@@ -1,0 +1,9 @@
+{
+  "status": "CONDITIONAL",
+  "measured": {
+    "demo": "synthetic"
+  },
+  "threshold": {
+    "demo": "n/a"
+  }
+}

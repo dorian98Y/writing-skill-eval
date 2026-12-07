@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "eval_run_id": "demo-artifacts_ready",
+  "generator": {
+    "requested_model": "generator-demo",
+    "temperature": 0.0
+  },
+  "judge_panel": [
+    {
+      "judge_id": "J1",
+      "resolved_canonical_family": "family-a",
+      "pos_consistency": 0.91,
+      "mean_slot_a_bias": 0.02
+    },
+    {
+      "judge_id": "J2",
+      "resolved_canonical_family": "family-b",
+      "pos_consistency": 0.88,
+      "mean_slot_a_bias": -0.03
+    }
+  ],
+  "measured": {
+    "raw_agreement": 0.85,
+    "gwet_ac1": 0.6,
+    "spearman_rho": 0.74,
+    "min_pos_consistency": 0.88
+  },
+  "threshold": {
+    "raw_agreement": 0.8,
+    "gwet_ac1": 0.6,
+    "spearman_rho": 0.7,
+    "min_pos_consistency": 0.8
+  }
+}

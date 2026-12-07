@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "measured": {
+    "demo": "synthetic"
+  },
+  "threshold": {
+    "demo": "n/a"
+  }
+}

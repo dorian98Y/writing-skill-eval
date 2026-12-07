@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "measured": {
+    "netwin": 0.28,
+    "weighted_delta": 1.72
+  },
+  "threshold": {
+    "netwin": 0.2,
+    "weighted_delta": 1.5
+  }
+}

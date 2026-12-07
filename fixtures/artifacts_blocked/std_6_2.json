@@ -1,0 +1,11 @@
+{
+  "status": "FAIL",
+  "measured": {
+    "netwin": -0.156,
+    "weighted_delta": -0.356
+  },
+  "threshold": {
+    "netwin": 0.2,
+    "weighted_delta": 1.5
+  }
+}
