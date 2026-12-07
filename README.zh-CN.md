@@ -2,15 +2,26 @@
 
 [English](README.md) | 中文
 
-**这是验收框架，不是写作 skill。** 它不生成任何文字，只判断一条科研写作管线是否达标、以及它的评分本身是否可信：18 条可机判标准 + 端点级跨模型族盲评 + 确定性门禁，拦截同模型自评、CLI 别名伪装跨族、选择性重跑拼分。
+**它是什么。** 一条科研写作管线的发布门禁，建立在 18 条可机判标准与端点级跨模型族盲评之上。它不生成文字，只回答一个问题：这一版能不能发，支撑这个判断的数字可不可信？
 
-## 工作原理
+**你会得到什么。** 一个结论（`RELEASE_READY`、`CONDITIONAL_PASS` 或 `REJECT`）、一个退出码，以及一份 `verdict.json`；其中每条标准都带着它实测的值、它对照的阈值，以及这些数字来自哪个 artifact。
 
-每条标准由一个独立审计器检查，产出一个 `std_*.json`，里面写 `measured`、`threshold` 和可复算的证据。`build_verdict.py` 只做聚合，把 19 个文件汇成结论与退出码，自身不重新打分；因此缺失或格式不对的证据会让门禁失败，而不是静默通过。
+## 如何做到
 
-评分本身另有三道检查：每个盲评裁判必须落在不同的模型端点上，平局必须留在分母里，候选 skill 在送盲评前先扫一遍是否含留出集标识。
+```text
+候选管线
+  └─ 18 个审计器（由接入方提供）执行标准
+       └─ 19 个 std_*.json      status + measured + threshold + evidence
+            └─ build_verdict.py     只聚合，不重新打分
+                 └─ verdict.json + 退出码
+```
 
-**判别标准：** P0 全部通过，且 P1 至多一项 `CONDITIONAL`，才算可发布；其余一律 `REJECT`，退出码 1。
+1. 每条标准由独立审计器测量候选管线，写出实测值与必须达到的阈值。STD-4.2 拆成 P0 与 P1 两个文件，所以 18 条标准对应 19 个 artifact。
+2. `build_verdict.py` 读入 19 个 artifact，套用判定规则，退出 `0` 或 `1`。缺失或格式坏掉的 artifact 会让门禁失败，而不是静默通过。
+3. 三道检查守住评审本身：每个盲评裁判必须落在不同的模型端点；平局留在分母里；候选在送盲评前先扫一遍留出集标识。
+4. 退出 `0` 放行，`1` 拦截。
+
+**通过判据：** P0 全部通过，且 P1 至多一项 `CONDITIONAL`；其余一律 `REJECT`。
 
 ## 30 秒验证
 
@@ -30,6 +41,108 @@ bash run_demo.sh
 [6/6 leak:clean] Leakage check: PASS (hits=0, signatures=3) (rc=0)
 DEMO PASSED (6/6)
 ```
+
+无网络、无 API key。fixtures 为合成产物，另加一份真实审计的脱敏重放。
+
+## 每个指标解决什么问题
+
+下面每个数字的存在，都是因为更简单的数字会给出错误答案；右列是它专门拦截的失败模式。
+
+| 指标 | 它回答的问题 | 它防止什么 |
+|---|---|---|
+| `raw_agreement` | 两位评审是否至少选出同一个赢家？ | 把单一「校正后一致率」当成共识 |
+| Gwet's AC1 | 分数挤在窄区间时，是否仍高于随机？ | 窄量表、多平局下的 kappa 悖论 |
+| `spearman_rho` | 两位评审是否把同一批稿件排出同样的顺序？ | 「礼貌的中间分」掩盖相反排序 |
+| `min_pos_consistency` | 交换 A/B 顺序后结论是否还成立？ | 位置偏置没有被测量 |
+| `netwin`（平局计入分母） | 新版赢的次数是否多于输的次数？ | 把平局算成赢，或把平局剔出分母 |
+| `weighted_delta` / 35 | 差距是否大到值得发版？ | 方向为正但效应可忽略 |
+| 确定性 A1 | 事实与格式是否正确？ | 把「更正确」误当成「更好读」 |
+| `endpoint_host`、`alias_spoof_detected` | 裁判是否真的独立？ | 一个后端挂两个名字 |
+
+## 一个完整案例：新版更好吗
+
+**表面证据。** 确定性 A1 从 `2.825` 升到 `4.562`，所有脚本可查项都通过了。团队据此准备把新版设为默认。
+
+**门禁要问的问题。** 盲评裁判是否真的更偏好它？下面这份 artifact 就是这条标准判定的全部输入。
+
+`fixtures/case_replay_round9/std_6_2.json`：
+
+```json
+{
+  "status": "FAIL",
+  "measured": {
+    "comparison": "overall vs previous-version baseline",
+    "pairs": 32,
+    "win": 2,
+    "loss": 7,
+    "tie": 23,
+    "tie_rate": 0.7188,
+    "netwin": -0.1562,
+    "weighted_delta": -0.356,
+    "scale": 35,
+    "deterministic_companion_a1": {
+      "new": 4.562,
+      "baseline": 2.825
+    },
+    "per_task_worst": {
+      "task_A": -3.0,
+      "task_B": -1.75,
+      "task_C": -1.5
+    }
+  },
+  "threshold": {
+    "netwin": 0.2,
+    "weighted_delta": 1.5
+  }
+}
+```
+
+**运行：**
+
+```bash
+python3 harness/build_verdict.py --artifacts-dir fixtures/case_replay_round9 --out /tmp/verdict.json; echo "rc=$?"
+```
+
+```text
+FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)']
+rc=1
+```
+
+`/tmp/verdict.json` 里的 `STD-6.2` 条目（节选；完整对象镜像上面的 artifact，只多 `tier` 与 `evidence_path`）：
+
+```json
+{
+  "tier": "P0",
+  "status": "FAIL",
+  "evidence_path": "std_6_2.json"
+}
+```
+
+**怎么读。** 32 对里 2 胜 7 负 23 平：`netwin = (2 - 7) / 32 = -0.1562`，低于 `+0.20`；加权差 `-0.356/35`，低于 `+1.5`。23 个平局留在分母，因为平局不是「改进的证据」：剔掉之后 2W/7L 会被读成 22% 胜率，掩盖掉 72% 的配对根本分不出高下。A1 只回答事实与格式对不对，不回答稿子是否更好；后者是盲评的职责，而盲评输了。
+
+## 第二个案例：AC1 过了，所以评审一致
+
+来自 `fixtures/case_replay_round9/std_6_1.json`（`measured`/`threshold` 节选；该文件还含 `n_matchups`、`n_scores`、翻号计数与裁判面板）：
+
+```json
+{
+  "status": "FAIL",
+  "measured": {
+    "raw_agreement": 0.6818,
+    "gwet_ac1": 0.6081,
+    "spearman_rho": 0.3407,
+    "min_pos_consistency": 0.4545
+  },
+  "threshold": {
+    "raw_agreement": 0.8,
+    "gwet_ac1": 0.6,
+    "spearman_rho": 0.7,
+    "min_pos_consistency": 0.8
+  }
+}
+```
+
+AC1 `0.6081` 过了 `0.60`，但 AC1 只回答「高于随机」。`raw_agreement` `0.6818` 没过 `0.80`、`spearman_rho` `0.3407` 没过 `0.70`、`min_pos_consistency` `0.4545` 没过 `0.80`：两位评审高于随机地一致，却仍然把稿件排出不同顺序。四个数字回答四个问题，一个过不等于通过。
 
 ## 它拦住过什么
 
@@ -68,7 +181,7 @@ run_demo.sh                                 6 项门禁自检脚本
 
 ## 接入方式
 
-`build_verdict.py` 消费目录下 19 个 `std_*.json`，通用最小契约为 `{"status": "PASS", "measured": {...}, "threshold": {...}}`；特殊项：`std_4_2_p1.json` 需 `p0_runtime_check` 与 `p1_status`，`std_5_2.json` / `std_6_4.json` 需 `p0_status`、`p1_status`、`status`，`std_6_1.json` 另需 `eval_run_id`、`generator`、`judge_panel`，`std_5_1.json` 需 `measured.heldout_sha256_intact`。
+`build_verdict.py` 消费目录下 19 个 `std_*.json`，通用最小契约为 `{"status": "PASS", "measured": {...}, "threshold": {...}}`；特殊项：`std_4_2_p1.json` 需 `p0_runtime_check` 与 `p1_status`，`std_5_2.json` / `std_6_4.json` 需 `p0_status`、`p1_status`、`status`，`std_6_1.json` 的 `eval_run_id`、`generator`、`judge_panel` 在存在时会带进 verdict，`std_5_1.json` 需 `measured.heldout_sha256_intact`。
 
 ```bash
 python3 harness/build_verdict.py --artifacts-dir <产物目录> --out verdict.json
@@ -77,5 +190,5 @@ python3 harness/build_verdict.py --artifacts-dir <产物目录> --out verdict.js
 ## 边界
 
 - 仅公开标准、聚合门禁、跨族验真、泄漏扫描与去标识层；不含评测题目、参考正文、语料资产或模型输出。
-- 多端点盲评采集与各 `std_*.json` 审计器需由接入方自行提供；本框架只保证确定性聚合且不采信无证据自报。
+- 多端点盲评采集与各 `std_*.json` 审计器需由接入方自行提供；门禁保证确定性聚合，并拒绝缺失或格式错误的 artifact，但 `measured` 的值是否真实由审计器负责。
 - 仅依赖 Python 标准库；MIT 协议见 [`LICENSE`](LICENSE)，声明见 [`NOTICE.zh-CN.md`](NOTICE.zh-CN.md)（[English](NOTICE.md)）。

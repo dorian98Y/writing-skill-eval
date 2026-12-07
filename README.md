@@ -2,17 +2,26 @@
 
 English | [中文](README.zh-CN.md)
 
-**This is an acceptance harness, not a writing skill.** It generates no prose. It answers one question: is a scientific-writing pipeline (a skill or an LLM workflow) good enough, and can its own scores be trusted?
+**What it is.** A release gate for a scientific-writing pipeline, built on 18 machine-checkable standards and an endpoint-level cross-family blind review. It generates no prose. It answers one question: may this version ship, and can the numbers behind that decision be trusted?
 
-18 machine-checkable standards, endpoint-level cross-family blind review, and a deterministic gate, aimed at three failure modes: same-model self-scoring, CLI aliases posing as distinct model families, and stitching scores across selectively re-run subsets.
+**What you get.** One verdict (`RELEASE_READY`, `CONDITIONAL_PASS` or `REJECT`), an exit code, and a `verdict.json` in which every standard carries the values it measured, the threshold it was compared against, and the artifact those numbers came from.
 
 ## How it works
 
-Each standard is checked by its own auditor, which writes one `std_*.json` containing `measured`, `threshold` and the evidence needed to recompute it. `build_verdict.py` only aggregates those files into a verdict and an exit code; it never re-scores anything, so a missing or malformed artifact fails the gate instead of passing silently.
+```text
+candidate pipeline
+  └─ 18 auditors (yours) apply the standards
+       └─ 19 std_*.json      status + measured + threshold + evidence
+            └─ build_verdict.py     aggregates; never re-scores
+                 └─ verdict.json + exit code
+```
 
-Three checks guard the scoring itself: every blind-review judge must resolve to a distinct model endpoint, ties stay in the denominator, and a candidate skill is scanned for held-out identifiers before it can be reviewed.
+1. Each standard has its own auditor. The auditor measures the candidate and writes the numbers plus the threshold they must clear. STD-4.2 writes two files, P0 and P1, which is why 18 standards produce 19 artifacts.
+2. `build_verdict.py` loads the 19 artifacts, applies the decision rule, and exits `0` or `1`. A missing or malformed artifact fails the gate instead of passing silently.
+3. Three checks guard the review itself: every blind-review judge must resolve to a distinct model endpoint, ties stay in the denominator, and the candidate is scanned for held-out identifiers before review.
+4. Exit `0` releases; exit `1` blocks.
 
-**Pass criterion:** all P0 standards pass, and at most one P1 may be `CONDITIONAL`. Anything else is `REJECT` with exit code 1.
+**Pass criterion:** all P0 standards pass, and at most one P1 may be `CONDITIONAL`. Anything else is `REJECT`.
 
 ## 30-second check
 
@@ -34,6 +43,106 @@ DEMO PASSED (6/6)
 ```
 
 No network, no API key. Fixtures are synthetic, plus one anonymized replay of a real audit.
+
+## What each metric is for
+
+Every number below exists because a simpler number gives the wrong answer. The right-hand column is the failure the metric is there to catch.
+
+| Metric | Question it answers | What it prevents |
+|---|---|---|
+| `raw_agreement` | Do two reviewers pick the same winner at all? | Reading one chance-corrected score as consensus |
+| Gwet's AC1 | Do they agree beyond chance when scores cluster? | The kappa paradox on a narrow, tie-heavy scale |
+| `spearman_rho` | Do they rank the same manuscripts the same way? | Polite middle scores that hide opposite rankings |
+| `min_pos_consistency` | Does the verdict survive an A/B swap? | Position bias going unmeasured |
+| `netwin`, ties in the denominator | Did the new version win more often than it lost? | Counting ties as wins, or dropping them |
+| `weighted_delta` / 35 | Is the gain large enough to matter? | A positive sign with a trivial effect |
+| deterministic A1 | Are facts and formatting correct? | Mistaking correctness for readability |
+| `endpoint_host`, `alias_spoof_detected` | Are the judges actually independent? | One backend wearing two names |
+
+## One case, end to end: "the new version is better"
+
+**The claim.** Deterministic A1 rose from `2.825` to `4.562`, and every script-checkable item passed. On that basis the new version was about to become the default.
+
+**The question the gate asks.** Did blind reviewers actually prefer it? The artifact below is the entire input to that standard's decision.
+
+`fixtures/case_replay_round9/std_6_2.json`:
+
+```json
+{
+  "status": "FAIL",
+  "measured": {
+    "comparison": "overall vs previous-version baseline",
+    "pairs": 32,
+    "win": 2,
+    "loss": 7,
+    "tie": 23,
+    "tie_rate": 0.7188,
+    "netwin": -0.1562,
+    "weighted_delta": -0.356,
+    "scale": 35,
+    "deterministic_companion_a1": {
+      "new": 4.562,
+      "baseline": 2.825
+    },
+    "per_task_worst": {
+      "task_A": -3.0,
+      "task_B": -1.75,
+      "task_C": -1.5
+    }
+  },
+  "threshold": {
+    "netwin": 0.2,
+    "weighted_delta": 1.5
+  }
+}
+```
+
+**Run it:**
+
+```bash
+python3 harness/build_verdict.py --artifacts-dir fixtures/case_replay_round9 --out /tmp/verdict.json; echo "rc=$?"
+```
+
+```text
+FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)']
+rc=1
+```
+
+The `STD-6.2` entry inside `/tmp/verdict.json` (excerpt; the object mirrors the artifact above and adds `tier` and `evidence_path`):
+
+```json
+{
+  "tier": "P0",
+  "status": "FAIL",
+  "evidence_path": "std_6_2.json"
+}
+```
+
+**Reading it.** `2W/7L/23T` over 32 pairs gives `netwin = (2 - 7) / 32 = -0.1562`, below `+0.20`; the weighted gap is `-0.356/35`, below `+1.5`. The `23` ties stay in the denominator because a tie is not evidence of improvement: drop them and 2W/7L reads as a 22 percent win rate, hiding that 72 percent of pairs could not be separated at all. A1 answers only whether facts and formatting are right, never whether the paper is better; that is the blind review's job, and the blind review lost.
+
+## A second case: "AC1 passed, so the raters agree"
+
+From `fixtures/case_replay_round9/std_6_1.json` (measured/threshold excerpt; the file also carries `n_matchups`, `n_scores`, flip counts and the judge panel):
+
+```json
+{
+  "status": "FAIL",
+  "measured": {
+    "raw_agreement": 0.6818,
+    "gwet_ac1": 0.6081,
+    "spearman_rho": 0.3407,
+    "min_pos_consistency": 0.4545
+  },
+  "threshold": {
+    "raw_agreement": 0.8,
+    "gwet_ac1": 0.6,
+    "spearman_rho": 0.7,
+    "min_pos_consistency": 0.8
+  }
+}
+```
+
+AC1 `0.6081` clears `0.60`, but AC1 answers only "better than chance". `raw_agreement` `0.6818` misses `0.80`, `spearman_rho` `0.3407` misses `0.70`, and `min_pos_consistency` `0.4545` misses `0.80`: the reviewers agree above chance and still rank manuscripts differently. Four numbers, four different questions; one passing is not a pass.
 
 ## What it has caught
 
@@ -74,7 +183,7 @@ run_demo.sh                         6 two-way gate assertions
 
 ## Wiring it up
 
-`build_verdict.py` consumes 19 `std_*.json` files in one directory. Minimal contract: `{"status": "PASS", "measured": {...}, "threshold": {...}}`. Special cases: `std_4_2_p1.json` needs `p0_runtime_check` and `p1_status`; `std_5_2.json` and `std_6_4.json` need `p0_status`, `p1_status`, `status`; `std_6_1.json` also needs `eval_run_id`, `generator`, `judge_panel`; `std_5_1.json` needs `measured.heldout_sha256_intact`.
+`build_verdict.py` consumes 19 `std_*.json` files in one directory. Minimal contract: `{"status": "PASS", "measured": {...}, "threshold": {...}}`. Special cases: `std_4_2_p1.json` needs `p0_runtime_check` and `p1_status`; `std_5_2.json` and `std_6_4.json` need `p0_status`, `p1_status`, `status`; `std_6_1.json` carries `eval_run_id`, `generator` and `judge_panel` into the verdict when present; `std_5_1.json` needs `measured.heldout_sha256_intact`.
 
 ```bash
 python3 harness/build_verdict.py --artifacts-dir <artifacts> --out verdict.json
@@ -83,5 +192,5 @@ python3 harness/build_verdict.py --artifacts-dir <artifacts> --out verdict.json
 ## Boundaries
 
 - Only the standards, the gate, family verification, leakage scanning and de-identification are published. No prompts, reference text, corpora or model outputs.
-- Multi-endpoint blind-review collection and the per-standard auditors are not included; bring your own. The harness guarantees deterministic aggregation and refuses unevidenced self-reports.
+- Multi-endpoint blind-review collection and the per-standard auditors are not included; bring your own. The gate guarantees deterministic aggregation and rejects missing or malformed artifacts, but whether a `measured` value is true is the auditor's responsibility.
 - Standard library only. MIT, see [`LICENSE`](LICENSE); scope and provenance in [`NOTICE.md`](NOTICE.md) ([中文](NOTICE.zh-CN.md)).

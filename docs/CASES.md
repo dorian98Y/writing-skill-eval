@@ -26,6 +26,8 @@ The same round reported raw agreement 0.6818 against 0.80, Spearman rho 0.3407 a
 
 STD-6.1 defines agreement as a conjunction: raw agreement, AC1, rank correlation and position consistency must all clear their thresholds, and any miss is a FAIL. The reason is that the four metrics fail in different ways. AC1 passing while rho collapses usually means both raters gravitate to the middle of the scale and then disagree sharply on the manuscripts that actually differ. That polite agreement is common in subjective review and is exactly what a single metric cannot see.
 
+**Synthetic example (polite agreement).** The blind review uses a 7-dimension, 35-point scale, and both versions usually land mid-scale. Take three pairs: rater A gives 25, 26, 25 and rater B gives 26, 25, 26. Their scores sit in a narrow band, so Gwet's AC1, which measures agreement beyond chance, still clears `0.60`; yet on which version is better they disagree on all three. The real round had `gwet_ac1` `0.6081` with `spearman_rho` at `0.3407`, which is this exact pattern.
+
 ### What was done
 
 The verdict changed from "consistent, shippable" to FAIL, and "reading AC1 alone" became a documented anti-pattern. The release notes carried no win/loss claim from that round, because a win/loss claim on a 0.34-rank panel is not meaningful.
@@ -69,9 +71,11 @@ Position inconsistency is the textbook definition of position bias. Forty-four i
 
 ### How the harness split it
 
-The harness separates two quantities that the raw count lumps together: true opposite-winner flips, where A wins in both orders, and WIN↔TIE boundary flips, where one pass says win and the other says tie. Split that way, opposite flips came to 1 in 103, or 0.97 percent, with three of four complete families at zero.
+The harness separates two quantities that the raw count lumps together: true opposite-winner flips, where the same pair produces opposite winners when presented A-then-B versus B-then-A, and WIN↔TIE boundary flips, where one pass says win and the other says tie. Split that way, opposite flips came to 1 in 103, or 0.97 percent.
 
 The remaining 43 are all WIN↔TIE, concentrated on the 1.5-point boundary. The raters were not favouring a slot; they were unstable about whether a half-point gap counts as a difference, and the same pair kept jumping across the line.
+
+**Synthetic example.** On the 35-point scale, the two drafts differ by roughly `1.5` points, and a missing solvent ratio in the methods paragraph accounts for about `0.5` of that. Order alone shifts the measured gap by a couple of tenths: with A first it reads `1.6` and A wins, with B first it reads `1.4` and the pair ties. The rater is not favouring a slot: the `1.5`-point win/tie line has no written rule for what counts as a real difference.
 
 ### What was done
 
@@ -101,11 +105,13 @@ Expected `rc=0`: `opposite=1/103 (0.97%), win_tie=43, inconsistent=44`.
 
 ### The situation
 
-A new version of the writing pipeline produced manuscripts that scored clearly better on two checks a script can verify: deterministic A1 mean 4.562 against 2.825 for the previous version, and the chemistry deterministic gate at 1.00 (0 errors) against 0.80 (2 errors). On that basis the team called the new version better across the board and prepared to make it the default.
+A new version of the writing pipeline produced manuscripts that scored clearly better on the check a script can verify: deterministic A1 mean 4.562 against 2.825 for the previous version. On that basis the team called the new version better across the board and prepared to make it the default.
 
 ### Why it looked right
 
-Neither number is a subjective score; both are computed item by item, and the gaps are large. A1 is up 1.7 points and the error count drops from 2 to 0. When the verifiable part improves, shipping feels obvious. The catch is that these checks measure whether facts and formatting are right, not whether the manuscript reads like something that would survive review.
+The number is not subjective: it is computed item by item, and the gap is large, with A1 up 1.7 points. When the verifiable part improves, shipping feels obvious. The catch is that this check measures whether facts and formatting are right, not whether the manuscript reads like something that would survive review.
+
+**Synthetic example (all green, lower score).** The old methods paragraph read "stirred at 80 °C for 2 h, cooled, yield 82%, characterization in Figure 2" and occasionally tripped a format check. To raise the script score, which moved A1 from `2.825` to `4.562`, the new version replaced it with "the product was synthesized under standard conditions and characterized; the reaction proceeded efficiently." Nothing trips the checker now, but reviewers deduct on M2 (no reproducible parameters) and M7 ("efficient" instead of measured data). The real blind review, `2W/7L/23T` with a worst task at `-3.000`, is this kind of regression.
 
 ### How the harness split it
 
@@ -156,6 +162,8 @@ To keep the blind review from collapsing back into same-model self-scoring, the 
 
 Every judge had a different `resolved_canonical_family`, different model names, and the call log showed five different CLI or API names. If different names mean different families, the cross-family requirement was satisfied.
 
+**Synthetic example (one backend, two names).** A team routes its reviews through one API gateway and registers `J1` as `family-alpha` and `J2` as `family-beta`; on paper the panel is cross-family. But both resolve to the same `endpoint_host` (`gateway.example` in `fixtures/judges_alias.json`), and `J2` trips `alias_spoof_detected=true`. That is one reviewer scoring under two names: agreement between them is guaranteed, not evidence.
+
 ### How the harness split it
 
 The harness does not trust the reported family name. It checks two things together: `resolved_canonical_family` and `endpoint_host`. Names can be filled in; endpoints cannot lie. Two judges shared one `endpoint_host`, and one of them carried `alias_spoof_detected=true`, meaning one backend had been given two names.
@@ -164,7 +172,7 @@ The same check exposed a second problem: one judge completed only 15 of 22 match
 
 ### What was done
 
-The panel was downgraded from five families to four complete plus one partial, with the shortfall recorded instead of averaged away. A genuinely independent family was added before the atomic 22-matchup batch requirement was considered met again. The release states which family covered only 15 matchups and why it was still usable: all 10 chemistry-vs-baseline matchups were done.
+The panel was downgraded from five families to four complete plus one partial, with the shortfall recorded instead of averaged away. A genuinely independent family was added before the atomic 22-matchup batch requirement was considered met again. The release names the family that covered only 15 matchups, rather than letting the shortfall disappear into an average.
 
 ### The rule that stayed
 
@@ -201,3 +209,5 @@ rc=0
 ## Boundary
 
 The `measured` values above replay real audit numbers with identifiers removed. Manuscripts, prompts, corpora and model outputs are not in this repository. The replay validates the **gate logic**: given these numbers, does the harness reach the right pass or block. It does not reproduce the original scoring, and it does not claim these numbers stand on their own without the source corpus.
+
+Paragraphs marked **Synthetic example** are written from scratch to show what a defect looks like on the page. They are not excerpts from any candidate manuscript, contain no real data, and their numbers are illustrative only.
