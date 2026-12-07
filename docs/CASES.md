@@ -1,32 +1,45 @@
-# What it has actually caught (4 cases, identifiers removed)
+# What it has actually caught: four cases
 
 English | [中文](CASES.zh-CN.md)
 
-All four cases reproduce from the repository root; `bash run_demo.sh` covers the replay gate (cases 1–3) and the family check (case 4).
+These four cases come from one acceptance run on a scientific-writing pipeline. The numbers are real audit results with identifiers removed. Cases 1 to 3 reproduce directly from this repository; case 4's rule is exercised by `bash run_demo.sh` with a minimal negative example.
+
+Each case follows the same order: what happened, why the wrong conclusion looked right, how the harness split the problem, what was changed afterwards, and the rule that stayed.
 
 ---
 
-## Case 1 — "Gwet's AC1 cleared the bar, so the raters agree"
+## Case 1: one metric passed, three of four failed
 
-One blind-review round (22 matchups / 30 scores), STD-6.1 measured:
+### The situation
 
-```text
-raw_agreement        0.6818   thr >= 0.80   FAIL
-gwet_ac1             0.6081   thr >= 0.60   PASS   <- the only metric that passed
-spearman_rho         0.3407   thr >= 0.70   FAIL
-min_pos_consistency  0.4545   thr >= 0.80   FAIL
-```
+A cross-family blind review finished with 22 manuscript matchups and 30 score records. Among the agreement metrics, Gwet's AC1 came in at 0.6081 against a 0.60 threshold, just over the line. The working conclusion became "the raters agree internally, so we can act on this round", and the win/loss result was about to go into the release notes.
 
-**What the harness does:** STD-6.1 requires all four conditions simultaneously. Reading AC1 alone yields the opposite conclusion.
+### Why it looked right
 
-**Reproduce:**
+AC1 is designed for the case where scores cluster heavily and Cohen's kappa misbehaves, so on a narrow scale with many ties it is the more robust statistic. Passing it does mean the scores are not random noise. But AC1 answers "how far above chance", not "do the two raters pick the same winner".
+
+The same round reported raw agreement 0.6818 against 0.80, Spearman rho 0.3407 against 0.70, and minimum position consistency 0.4545 against 0.80. Two raters whose ranking correlation is 0.34 are barely ranking the same way at all.
+
+### How the harness split it
+
+STD-6.1 defines agreement as a conjunction: raw agreement, AC1, rank correlation and position consistency must all clear their thresholds, and any miss is a FAIL. The reason is that the four metrics fail in different ways. AC1 passing while rho collapses usually means both raters gravitate to the middle of the scale and then disagree sharply on the manuscripts that actually differ. That polite agreement is common in subjective review and is exactly what a single metric cannot see.
+
+### What was done
+
+The verdict changed from "consistent, shippable" to FAIL, and "reading AC1 alone" became a documented anti-pattern. The release notes carried no win/loss claim from that round, because a win/loss claim on a 0.34-rank panel is not meaningful.
+
+### The rule that stayed
+
+**Agreement is a conjunction, not a weighted average.** No single statistic passing constitutes a pass, and a report that omits one of the four is treated as untested.
+
+### Reproduce
 
 ```bash
 python3 harness/build_verdict.py --artifacts-dir fixtures/case_replay_round9 --out /tmp/verdict_replay.json; echo "rc=$?"
 python3 -c "import json; d=json.load(open('/tmp/verdict_replay.json'))['standards']['STD-6.1']; print(d['status'], {k:d['measured'][k] for k in ('raw_agreement','gwet_ac1','spearman_rho','min_pos_consistency')})"
 ```
 
-**Expected** (`rc=1`):
+Expected `rc=1`:
 
 ```text
 FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)']
@@ -36,58 +49,74 @@ FAIL {'raw_agreement': 0.6818, 'gwet_ac1': 0.6081, 'spearman_rho': 0.3407, 'min_
 
 ---
 
-## Case 2 — "The raters are position-biased" was the wrong diagnosis
+## Case 2: "the raters are position-biased" was the wrong diagnosis
 
-Same replay: of 44 position inconsistencies, **43 were `WIN↔TIE`** at the 1.5-point cut. True **opposite-winner flips: 1 in 103** (0.97%), and 3 of 4 complete families had zero.
+### The situation
 
-```text
-opposite_winner_flips   1 / 103   -> no meaningful position bias
-win_tie_flips           43        -> the defect is tie handling / score resolution
-position_inconsistent   44        -> 1 + 43 = 44
-```
+In the same data there were 44 position inconsistencies: the same pair of manuscripts, presented A-then-B versus B-then-A, produced different winners. The first explanation offered was rater position bias, meaning they favour whichever version appears first, and the corresponding fix was to randomise presentation order or average two one-directional passes.
 
-**What the harness does:** it separates position bias from boundary resolution so a protocol defect is not reported as model unfairness. The fix went into the scoring resolution, not the candidate order.
+### Why it looked right
 
-**Reproduce:**
+Position inconsistency is the textbook definition of position bias. Forty-four is also not a small number: it covers 43 percent of the 103 effective flip records. The fix is cheap, and it does reduce the count, so the problem would look solved.
+
+### How the harness split it
+
+The harness separates two quantities that the raw count lumps together: true opposite-winner flips, where A wins in both orders, and WIN↔TIE boundary flips, where one pass says win and the other says tie. Split that way, opposite flips came to 1 in 103, or 0.97 percent, with three of four complete families at zero.
+
+The remaining 43 are all WIN↔TIE, concentrated on the 1.5-point boundary. The raters were not favouring a slot; they were unstable about whether a half-point gap counts as a difference, and the same pair kept jumping across the line.
+
+### What was done
+
+The fix moved from presentation order to score resolution: define what 1.5 means, require a checkable reason at the boundary, and report boundary flips separately from real preference. Candidate order was left alone because the data said it was not the cause.
+
+### The rule that stayed
+
+**Position bias and score resolution are two quantities and must be reported separately.** Reporting only the inconsistency count makes a granularity defect look like rater unfairness; reporting only opposite flips hides instability at the boundary.
+
+### Reproduce
 
 ```bash
-python3 -c "import json; m=json.load(open('fixtures/case_replay_round9/std_6_1.json'))['measured']; assert m['opposite_winner_flips']+m['win_tie_flips']==m['position_inconsistent']; print(f\"opposite={m['opposite_winner_flips']}/{m['total_flips']} ({m['opposite_winner_flips']/m['total_flips']:.2%}), win_tie={m['win_tie_flips']}, inconsistent={m['position_inconsistent']}\"); echo \"rc=$?\""
+python3 -c 'import json; m=json.load(open("fixtures/case_replay_round9/std_6_1.json"))["measured"]; assert m["opposite_winner_flips"]+m["win_tie_flips"]==m["position_inconsistent"]; print("opposite=%d/%d (%.2f%%), win_tie=%d, inconsistent=%d" % (m["opposite_winner_flips"], m["total_flips"], 100*m["opposite_winner_flips"]/m["total_flips"], m["win_tie_flips"], m["position_inconsistent"]))'; echo "rc=$?"
 ```
 
-**Expected** (`rc=0`):
-
-```text
-opposite=1/103 (0.97%), win_tie=43, inconsistent=44
-rc=0
-```
+Expected `rc=0`: `opposite=1/103 (0.97%), win_tie=43, inconsistent=44`.
 
 ---
 
-## Case 3 — Deterministic metrics won, blind review still lost
+## Case 3: deterministic metrics won, blind review lost cleanly
 
-Same candidate against the previous-version baseline:
+### The situation
 
-```text
-deterministic A1 mean   new 4.562   vs   base 2.825      <- new wins
-chem deterministic gate 1.00 (0 errors) vs 0.80 (2 errors)
-blind review vs base    2W / 7L / 23T   (32 pairs)
-NetWin                  -0.1562    thr >= +0.20   FAIL
-weighted delta          -0.356/35  thr >= +1.5/35 FAIL
-worst tasks             -3.000 / -1.750 / -1.500
-```
+A new version of the writing pipeline produced manuscripts that scored clearly better on two checks a script can verify: deterministic A1 mean 4.562 against 2.825 for the previous version, and the chemistry deterministic gate at 1.00 (0 errors) against 0.80 (2 errors). On that basis the team called the new version better across the board and prepared to make it the default.
 
-Dimensions M2 and M7 were systematically negative.
+### Why it looked right
 
-**What the harness does:** STD-6.2 gates on both `NetWin` and weighted `Δ/35`, and forces ties into the denominator. Dropping the 23 ties would have turned a real loss into "roughly equal".
+Neither number is a subjective score; both are computed item by item, and the gaps are large. A1 is up 1.7 points and the error count drops from 2 to 0. When the verifiable part improves, shipping feels obvious. The catch is that these checks measure whether facts and formatting are right, not whether the manuscript reads like something that would survive review.
 
-**Reproduce:**
+### How the harness split it
+
+STD-6.2 measures the blind review separately and gates on two quantities at once, net win rate and weighted delta, with ties kept in the denominator. The result was 2 wins, 7 losses, 23 ties, net win -0.1562 against a +0.20 threshold, weighted delta -0.356/35 against +1.5.
+
+The 23 ties are the crux. Remove them from the denominator and the record reads 2 wins and 7 losses, but tie then counts as "did not lose", and the picture shifts from clearly worse to slightly worse. At 71.9 percent of 32 pairs, the ties say the new version did not collapse on a few bad manuscripts; it was systematically harder to judge as better.
+
+Broken down, dimensions M2 and M7 were negative across the board. The three worst tasks were -3.000, -1.750 and -1.500, which localises the problem to specific sections instead of a vague claim about style.
+
+### What was done
+
+The default did not switch. The next round rewrote only those three tasks, focused on M2 (checkable description of methods and experiments) and M7 (claims matching evidence), rather than optimising deterministic metrics that were already near ceiling and would not move the blind review.
+
+### The rule that stayed
+
+**Deterministic metrics and subjective blind review cannot substitute for each other.** More correct facts do not make a better paper, and a higher blind score does not mean the hard errors are gone. Report both, and never let ties leave the denominator.
+
+### Reproduce
 
 ```bash
 python3 -c "import json; d=json.load(open('fixtures/case_replay_round9/std_6_2.json')); m=d['measured']; print(d['status'], f\"{m['win']}W/{m['loss']}L/{m['tie']}T\", f\"NetWin={m['netwin']:.4f}\", f\"delta={m['weighted_delta']:.3f}/{m['scale']}\", f\"A1={m['deterministic_companion_a1']['new']:.3f} vs {m['deterministic_companion_a1']['baseline']:.3f}\", [f'{v:.3f}' for v in m['per_task_worst'].values()])"
 python3 harness/build_verdict.py --artifacts-dir fixtures/case_replay_round9 --out /tmp/verdict_replay.json; echo "rc=$?"
 ```
 
-**Expected** (`rc=1`):
+Expected `rc=1`:
 
 ```text
 FAIL 2W/7L/23T NetWin=-0.1562 delta=-0.356/35 A1=4.562 vs 2.825 ['-3.000', '-1.750', '-1.500']
@@ -97,20 +126,40 @@ rc=1
 
 ---
 
-## Case 4 — Two "different" families on one backend
+## Case 4: five "distinct families", two on the same backend
 
-The panel claims cross-family review, but two judges share an `endpoint_host` and one is flagged as an alias:
+### The situation
 
-**What the harness does:** `check_family_collision.py` de-duplicates by both `resolved_canonical_family` and `endpoint_host`, and checks `alias_spoof_detected`. Family names can be self-reported; endpoints cannot.
+To keep the blind review from collapsing back into same-model self-scoring, the panel was built across families: five judges, five different model families, each with a recorded model name, transport and endpoint. On paper that was the strongest configuration available.
 
-**Reproduce:**
+### Why it looked right
+
+Every judge had a different `resolved_canonical_family`, different model names, and the call log showed five different CLI or API names. If different names mean different families, the cross-family requirement was satisfied.
+
+### How the harness split it
+
+The harness does not trust the reported family name. It checks two things together: `resolved_canonical_family` and `endpoint_host`. Names can be filled in; endpoints cannot lie. Two judges shared one `endpoint_host`, and one of them carried `alias_spoof_detected=true`, meaning one backend had been given two names.
+
+The same check exposed a second problem: one judge completed only 15 of 22 matchups. Counted as "five complete families", that shortfall disappears into an average. The 103 effective flip records were in fact consistent with the shortfall (15 + 4 × 22 = 103).
+
+### What was done
+
+The panel was downgraded from five families to four complete plus one partial, with the shortfall recorded instead of averaged away. A genuinely independent family was added before the atomic 22-matchup batch requirement was considered met again. The release states which family covered only 15 matchups and why it was still usable: all 10 chemistry-vs-baseline matchups were done.
+
+### The rule that stayed
+
+**Cross-family is an endpoint fact, not a naming fact.** De-duplicate on `endpoint_host` and check `alias_spoof_detected`; record per-family completion counts; never let a missing family hide inside a mean.
+
+### Reproduce
+
+The repository demonstrates the rule with a two-judge minimal example:
 
 ```bash
 python3 harness/check_family_collision.py fixtures/judges_alias.json; echo "rc=$?"
 python3 harness/check_family_collision.py fixtures/judges_ok.json; echo "rc=$?"
 ```
 
-**Expected** (negative `rc=1`, positive `rc=0`):
+Negative `rc=1`, positive `rc=0`:
 
 ```text
 Family check: FAIL | judges=2 distinct_families=2
@@ -125,4 +174,4 @@ rc=0
 
 ## Boundary
 
-The `measured` values above replay real audit numbers with identifiers removed. Manuscripts, prompts, corpora and model outputs are not in this repository. The replay validates the **gate logic**, not the original scoring.
+The `measured` values above replay real audit numbers with identifiers removed. Manuscripts, prompts, corpora and model outputs are not in this repository. The replay validates the **gate logic**: given these numbers, does the harness reach the right pass or block. It does not reproduce the original scoring, and it does not claim these numbers stand on their own without the source corpus.
