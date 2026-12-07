@@ -1,0 +1,71 @@
+{
+  "status": "FAIL",
+  "eval_run_id": "replay-anonymized",
+  "generator": {
+    "requested_model": "generator-anon",
+    "temperature": 0.0
+  },
+  "judge_panel": [
+    {
+      "judge_id": "J1",
+      "resolved_canonical_family": "family-alpha",
+      "complete_22": true,
+      "pos_consistency": 0.4,
+      "mean_slot_a_bias": 0.0667,
+      "evidence_quote_grounded_rate": 1.0
+    },
+    {
+      "judge_id": "J2",
+      "resolved_canonical_family": "family-beta",
+      "complete_22": true,
+      "pos_consistency": 0.7727,
+      "mean_slot_a_bias": -0.1136,
+      "evidence_quote_grounded_rate": 0.9984
+    },
+    {
+      "judge_id": "J3",
+      "resolved_canonical_family": "family-gamma",
+      "complete_22": true,
+      "pos_consistency": 0.5,
+      "mean_slot_a_bias": 0.4091,
+      "evidence_quote_grounded_rate": 0.9935
+    },
+    {
+      "judge_id": "J4",
+      "resolved_canonical_family": "family-delta",
+      "complete_22": true,
+      "pos_consistency": 0.4545,
+      "mean_slot_a_bias": -0.0909,
+      "evidence_quote_grounded_rate": 1.0
+    },
+    {
+      "judge_id": "J5",
+      "resolved_canonical_family": "family-epsilon",
+      "complete_22": true,
+      "pos_consistency": 0.6818,
+      "mean_slot_a_bias": -0.2727,
+      "evidence_quote_grounded_rate": 0.9026
+    }
+  ],
+  "measured": {
+    "n_matchups": 22,
+    "n_scores": 30,
+    "blind_leak_count": 0,
+    "raw_agreement": 0.6818,
+    "gwet_ac1": 0.6081,
+    "spearman_rho": 0.3407,
+    "min_pos_consistency": 0.4545,
+    "opposite_winner_flips": 1,
+    "total_flips": 103,
+    "win_tie_flips": 43,
+    "position_inconsistent": 44
+  },
+  "threshold": {
+    "n_matchups": 22,
+    "n_scores": 30,
+    "raw_agreement": 0.8,
+    "gwet_ac1": 0.6,
+    "spearman_rho": 0.7,
+    "min_pos_consistency": 0.8
+  }
+}

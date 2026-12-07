@@ -21,11 +21,32 @@ run() {
   rm -f "$out"
 }
 
-run blocked fixtures/artifacts_blocked 1 REJECT
+expect_family() {
+  local tag=$1 file=$2 want_rc=$3
+  local log; log=$("$PY" harness/check_family_collision.py "$file" 2>&1)
+  local rc=$?
+  echo "$log"
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "FAIL: $tag expected rc=$want_rc, got rc=$rc"
+    fail=1
+  else
+    echo "OK: $tag -> rc=$rc"
+  fi
+}
+
+echo "--- case 1: baseline vs failing run ---"
 run ready   fixtures/artifacts_ready   0 RELEASE_READY
+run blocked fixtures/artifacts_blocked 1 REJECT
+
+echo "--- case 2: replayed real audit (one metric looked fine) ---"
+run replay  fixtures/case_replay_round9 1 REJECT
+
+echo "--- case 3: cross-family judge panel ---"
+expect_family family_ok    fixtures/judges_ok.json    0
+expect_family family_alias fixtures/judges_alias.json 1
 
 if [ "$fail" -ne 0 ]; then
   echo "DEMO FAILED"
   exit 1
 fi
-echo "DEMO PASSED (2/2)"
+echo "DEMO PASSED (5/5)"

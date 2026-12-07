@@ -13,11 +13,25 @@ bash run_demo.sh
 期望输出：
 
 ```
-blocked -> REJECT         | p0_failed=['STD-6.1','STD-6.2'] | p1_conditional=['STD-6.3(P1)'] | rc=1
-ready   -> RELEASE_READY  | p0_failed=[] | p1_conditional=[] | rc=0
+READY  -> RELEASE_READY  rc=0
+BLOCKED-> REJECT         rc=1  p0_failed=['STD-6.1','STD-6.2']
+REPLAY -> REJECT         rc=1  （真实审计重放，单指标看着过线）
+family_ok -> rc=0 / family_alias -> rc=1（同后端冒充两族被拦）
+DEMO PASSED (5/5)
 ```
 
-demo 不含任何真实语料、题目或模型输出，只是两组合成的审计产物，用来证明门禁双向可判。
+demo 不含真实语料、题目或模型输出，用合成与脱敏重放产物证明门禁双向可判。
+
+## 它实际拦住过什么
+
+| 案例 | 表面看 | 框架判定 |
+|---|---|---|
+| 只看 Gwet's AC1 `0.6081`（过线 ≥0.60） | 「评审一致，可发布」 | **FAIL**：raw `0.6818`、ρ `0.3407`、位置一致 `0.4545` 三项同时不达 |
+| 44 次位置不一致 | 「裁判有 A/B 偏好」 | 对立翻号仅 **1/103**；43 次是 `WIN↔TIE` 卡在 1.5 分档边界 → 改分档，不是改顺序 |
+| 确定性指标全胜（`A1 4.562 vs 2.825`） | 「新版更好」 | **FAIL**：盲评 2胜/7负/23平，`NetWin -0.1562`、`Δ -0.356/35`；平局计入分母后劣势现形 |
+| 两个 judge 声称不同模型族 | 「跨族盲评成立」 | **FAIL**：同一 `endpoint_host` + `alias_spoof_detected=true` → 同后端 |
+
+细节与复现命令见 [`docs/CASES.md`](docs/CASES.md)。
 
 ## 判定规则
 
@@ -32,12 +46,16 @@ demo 不含任何真实语料、题目或模型输出，只是两组合成的审
 ## 目录
 
 ```
-standards/STANDARDS.md        18 条标准与阈值
-harness/build_verdict.py      聚合门禁：读 std_*.json -> verdict + 退出码
-harness/check_eval_leakage.py 扫描候选 skill 是否泄漏评测集标识
-harness/sanitize_for_blind.py 盲评前去标识（主机路径、机构名、模型名等）
-fixtures/artifacts_blocked/   合成审计产物（预期 REJECT）
-fixtures/artifacts_ready/     合成审计产物（预期 RELEASE_READY）
+standards/STANDARDS.md               18 条标准与阈值
+docs/CASES.md                        4 个真实案例：现象 -> 哪条判据拦住 -> 数字
+harness/build_verdict.py             聚合门禁：读 std_*.json -> verdict + 退出码
+harness/check_family_collision.py    裁判面板跨族验真（族名 + endpoint 双查）
+harness/check_eval_leakage.py        扫描候选 skill 是否泄漏评测集标识
+harness/sanitize_for_blind.py        盲评前去标识（主机路径、机构名、模型名等）
+fixtures/artifacts_blocked/          合成审计产物（预期 REJECT）
+fixtures/artifacts_ready/            合成审计产物（预期 RELEASE_READY）
+fixtures/case_replay_round9/         真实审计数值的脱敏重放（预期 REJECT）
+fixtures/judges_{ok,alias}.json      跨族面板正/反例
 ```
 
 ## 接入自己的评测

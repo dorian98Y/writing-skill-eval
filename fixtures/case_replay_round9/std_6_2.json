@@ -1,0 +1,27 @@
+{
+  "status": "FAIL",
+  "measured": {
+    "comparison": "overall vs previous-version baseline",
+    "pairs": 32,
+    "win": 2,
+    "loss": 7,
+    "tie": 23,
+    "tie_rate": 0.7188,
+    "netwin": -0.1562,
+    "weighted_delta": -0.356,
+    "scale": 35,
+    "deterministic_companion_a1": {
+      "new": 4.562,
+      "baseline": 2.825
+    },
+    "per_task_worst": {
+      "task_A": -3.0,
+      "task_B": -1.75,
+      "task_C": -1.5
+    }
+  },
+  "threshold": {
+    "netwin": 0.2,
+    "weighted_delta": 1.5
+  }
+}

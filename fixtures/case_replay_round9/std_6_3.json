@@ -1,0 +1,11 @@
+{
+  "status": "CONDITIONAL",
+  "measured": {
+    "human_gap": 3.4,
+    "parity_dim_ratio": 0.29
+  },
+  "threshold": {
+    "human_gap": 3.0,
+    "parity_dim_ratio": 0.4286
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "judge_id": "J1",
+    "resolved_canonical_family": "family-alpha",
+    "endpoint_host": "gateway.example",
+    "alias_spoof_detected": false,
+    "pos_consistency": 0.62
+  },
+  {
+    "judge_id": "J2",
+    "resolved_canonical_family": "family-beta",
+    "endpoint_host": "gateway.example",
+    "alias_spoof_detected": true,
+    "pos_consistency": 0.6
+  }
+]
