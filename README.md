@@ -6,6 +6,14 @@ English | [中文](README.zh-CN.md)
 
 18 machine-checkable standards, endpoint-level cross-family blind review, and a deterministic gate, aimed at three failure modes: same-model self-scoring, CLI aliases posing as distinct model families, and stitching scores across selectively re-run subsets.
 
+## How it works
+
+Each standard is checked by its own auditor, which writes one `std_*.json` containing `measured`, `threshold` and the evidence needed to recompute it. `build_verdict.py` only aggregates those files into a verdict and an exit code; it never re-scores anything, so a missing or malformed artifact fails the gate instead of passing silently.
+
+Three checks guard the scoring itself: every blind-review judge must resolve to a distinct model endpoint, ties stay in the denominator, and a candidate skill is scanned for held-out identifiers before it can be reviewed.
+
+**Pass criterion:** all P0 standards pass, and at most one P1 may be `CONDITIONAL`. Anything else is `REJECT` with exit code 1.
+
 ## 30-second check
 
 ```bash
