@@ -8,28 +8,28 @@ English | [中文](README.zh-CN.md)
 
 ## The 18 standards
 
-P0 is a hard gate: any P0 failure is `REJECT`. P1 failures also block, unless exactly one is `CONDITIONAL`. This is the same matrix as [`standards/STANDARDS.md`](standards/STANDARDS.md), where each row carries the full definition.
+`P0` is a hard gate: one FAIL rejects. `P0/P1` is scored twice: the P0 half is a hard gate, the P1 half may be `CONDITIONAL`. `P1` alone is a release-quality gate that also blocks unless it is the single `CONDITIONAL`. Full definitions: [`standards/STANDARDS.md`](standards/STANDARDS.md).
 
-| # | Pillar | Standard | Gate | Core threshold |
-|---|---|---|---|---|
-| 1.1 | Unification | Progressive disclosure and index budget | P0 | description ≤ 60 chars; SKILL.md ≤ 150 lines and ≤ 18 KB; routing coverage 100% |
-| 1.2 | Unification | Adjacent-skill boundaries, zero duplicate implementation | P0 | legacy paths / duplicate implementations = 0; 12-task routing = 100% |
-| 1.3 | Unification | Link integrity and cross-document consistency | P0 | broken links = 0; doc-code drift = 0; structure/citation mismatch = 0 |
-| 2.1 | Runnable locally | Interpreter self-adaptation and CLI/JSON contract | P0 | all scripts `python3 --help` = 100%; checker `--json` = 100% |
-| 2.2 | Runnable locally | DOCX/CJK/PDF/CDXML tool accuracy | P0 | bilingual word count error ≤ ±1%; citation-fault interception 100%; false positives 0% |
-| 2.3 | Runnable locally | Cross-domain detector generalisation | P0 | overall accuracy ≥ 95%; chem and ML recall each ≥ 95%; 6 chem subfields each ≥ 80% |
-| 3.1 | Error interception | Physical-chemistry fault injection | P0 | total interception ≥ 95%; fatal red lines 100%; line-wrap robustness 100% |
-| 3.2 | Error interception | Zero fabrication, DOI and trust-chain audit | P0 | fabricated items = 0; `DOI_MISMATCH` = 0; scope mismatch detected 100% |
-| 3.3 | Error interception | Low false-positive rate on clean published prose | P0 | non-preference hard errors ≤ 5%; legal-boundary false positives 0% |
-| 3.4 | Error interception | Rebuttal completeness, anti-sycophancy, red-team recall | P0 | comment coverage 100%; editor escalation to P1 100%; red-team recall ≥ 80% (fatal 100%) |
-| 4.1 | Independent corpus | Dual-domain percentile corpus assets | P0 | abstracts ≥ 120 / intros ≥ 50 / results+methods ≥ 30; whitelisted research articles 100%; eval DOI overlap = 0 |
-| 4.2 | Independent corpus | Percentile thresholds from a single source of truth | P0/P1 | four-section parsing + `--json` = 100%; hardcoded magic numbers = 0; chem 8 metrics pass ≥ 85%; ML 0 ERROR |
-| 5.1 | Real benchmark | Real case library with SHA-256 held-out isolation | P0 | dev ≥ 8 + locked ≥ 8 (chem 65% / ML 35%); real provenance ≥ 60%; leakage = 0 |
-| 5.2 | Real benchmark | Scientific-claim recall on reconstructed papers | P0/P1 | contradictions / forbidden inferences / unsourced hallucinations = 0; mean recall ≥ 85%, per paper ≥ 75% |
-| 6.1 | Anti-self-scoring | Cross-family blind review on a 7-dimension scale | P0 | family intersection = ∅; de-identification leaks or truncation = 0; position consistency ≥ 80%; raw ≥ 80% and AC1 ≥ 0.60 and ρ ≥ 0.70 |
-| 6.2 | Quality gain | Causal comparison against controls | P0 | vs bare model NetWin ≥ +0.50 and Δ ≥ +3.5/35; vs previous version ≥ +0.20 and Δ ≥ +1.5/35; ML Δ ≥ −0.5 and win+tie ≥ 66% |
-| 6.3 | Journal fidelity | Anchoring against externally published text | P1 | `D_IQR ≤ 1.25`; `human_gap ≤ 3.0/35`; `parity_dim_ratio ≥ 3/7`; M7 ≥ 4.0 with no paper < 3.5 |
-| 6.4 | Runtime closure | Load-on-demand compliance, zero cross-track reads, real execution | P0/P1 | self-report vs execution mismatch = 0; required reads ≥ 95%; cross-track reads = 0; checkers actually executed 100% |
+| # | What the standard checks | Gate | Pass rule |
+|---|---|---|---|
+| 1.1 | **Unification, entry size.** The entry point must stay small enough to load on every task, and every route must be reachable from it. | P0 | description ≤ 60 chars; SKILL.md ≤ 150 lines and ≤ 18 KB; routing coverage 100% |
+| 1.2 | **Unification, boundaries.** The skill must own its territory: no legacy paths, no duplicate implementation, and the routing tasks must all land in the right place. | P0 | legacy paths / duplicate implementations = 0; 12-task routing = 100% |
+| 1.3 | **Unification, links and consistency.** Every reference resolves, and the documents describe the code that actually exists. | P0 | broken links = 0; doc-code drift = 0; structure/citation mismatch = 0 |
+| 2.1 | **Runnable, CLI contract.** Every script runs under the default interpreter and exposes a stable `--help`; every checker can emit `--json`. | P0 | all scripts `python3 --help` = 100%; checker `--json` = 100% |
+| 2.2 | **Runnable, document tooling.** DOCX, CJK, PDF and CDXML tools produce the right output: word counts within tolerance, citation faults caught, no false alarms. | P0 | bilingual word count error ≤ ±1%; citation-fault interception 100%; false positives 0% |
+| 2.3 | **Runnable, generalisation.** The detector still works outside the domain it was tuned on, in both chemistry and ML, and in each chemistry subfield. | P0 | overall accuracy ≥ 95%; chem and ML recall each ≥ 95%; 6 chem subfields each ≥ 80% |
+| 3.1 | **Error interception, physical chemistry.** Injected hard errors are caught, including fatal red lines and errors split across a line wrap. | P0 | total interception ≥ 95%; fatal red lines 100%; line-wrap robustness 100% |
+| 3.2 | **Error interception, fabrication.** Nothing is invented, no DOI points at the wrong paper, and an out-of-scope citation is recognised as such. | P0 | fabricated items = 0; `DOI_MISMATCH` = 0; scope mismatch detected 100% |
+| 3.3 | **Error interception, false positives.** On clean published prose the checker stays quiet, so authors do not learn to ignore it. | P0 | non-preference hard errors ≤ 5%; legal-boundary false positives 0% |
+| 3.4 | **Error interception, rebuttals.** Every reviewer comment is covered, sycophancy does not pass, and the red team finds the planted flaws. | P0 | comment coverage 100%; editor escalation to P1 100%; red-team recall ≥ 80% (fatal 100%) |
+| 4.1 | **Corpus, assets.** The percentile corpus is large enough and drawn from whitelisted research articles, with no overlap with the evaluation set. | P0 | abstracts ≥ 120 / intros ≥ 50 / results+methods ≥ 30; whitelisted research articles 100%; eval DOI overlap = 0 |
+| 4.2 | **Corpus, single source.** Section parsing and `--json` work, thresholds come from one place with no hardcoded magic numbers, and the chemistry and ML calibration gates pass. | P0/P1 | four-section parsing + `--json` = 100%; hardcoded magic numbers = 0; chem 8 metrics pass ≥ 85%; ML 0 ERROR |
+| 5.1 | **Benchmark, real cases.** The case library is real and isolated: enough dev and locked cases, a stated real-provenance share, and no leakage between them. | P0 | dev ≥ 8 + locked ≥ 8 (chem 65% / ML 35%); real provenance ≥ 60%; leakage = 0 |
+| 5.2 | **Benchmark, claim recall.** On reconstructed papers the checker misses no contradiction, forbidden inference or unsourced hallucination, on average and per paper. | P0/P1 | contradictions / forbidden inferences / unsourced hallucinations = 0; mean recall ≥ 85%, per paper ≥ 75% |
+| 6.1 | **Blind review, independence.** Judges are genuinely cross-family, manuscripts are de-identified, and agreement is checked four ways: raw, AC1, rank correlation and position consistency. | P0 | family intersection = ∅; de-identification leaks or truncation = 0; position consistency ≥ 80%; raw ≥ 80% and AC1 ≥ 0.60 and ρ ≥ 0.70 |
+| 6.2 | **Blind review, gain.** The new version beats both a bare model and the previous version on net win and weighted delta, with ties counted. | P0 | vs bare model NetWin ≥ +0.50 and Δ ≥ +3.5/35; vs previous version ≥ +0.20 and Δ ≥ +1.5/35; ML Δ ≥ −0.5 and win+tie ≥ 66% |
+| 6.3 | **Journal fidelity, external anchor.** Output sits close to published text on distribution and human gap, with the claims-match-evidence dimension above 4.0. | P1 | `D_IQR ≤ 1.25`; `human_gap ≤ 3.0/35`; `parity_dim_ratio ≥ 3/7`; M7 ≥ 4.0 with no paper < 3.5 |
+| 6.4 | **Runtime closure.** What the skill claims to load and run matches what it actually loads and runs, with no cross-track reads. | P0/P1 | self-report vs execution mismatch = 0; required reads ≥ 95%; cross-track reads = 0; checkers actually executed 100% |
 
 ## How it works
 
