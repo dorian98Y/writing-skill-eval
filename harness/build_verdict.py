@@ -20,10 +20,12 @@ def load_j(p: Path) -> dict[str, Any]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--candidate-path", default=".")
+    ap = argparse.ArgumentParser(
+        description="Assemble writing-skill-standards/v3.0 verdict JSON from 19 std_*.json audit artifacts."
+    )
+    ap.add_argument("--candidate-path", default=".", help="Candidate skill/pipeline path recorded in output JSON")
     ap.add_argument("--artifacts-dir", required=True, help="Directory holding std_X_Y.json files for final evaluation")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", required=True, help="Output path for verdict JSON")
     a = ap.parse_args()
 
     adir = Path(a.artifacts_dir)
@@ -143,7 +145,7 @@ def main() -> int:
     elif s64["p1_status"] != "PASS":
         p1_failed.append("STD-6.4(P1)")
 
-    # Top-level deterministic verdict per STANDARDS.md §3.1
+    # Top-level deterministic verdict per standards/STANDARDS.md §2
     if len(p0_failed) == 0 and len(p1_failed) == 0 and len(p1_conditional) == 0:
         verdict = "RELEASE_READY"
     elif len(p0_failed) == 0 and len(p1_failed) == 0 and len(p1_conditional) == 1:
@@ -166,7 +168,7 @@ def main() -> int:
     }
     write_json(Path(a.out), payload)
     print(f"FINAL VERDICT: {verdict} | p0_failed={p0_failed} | p1_failed={p1_failed} | p1_conditional={p1_conditional}")
-    return 0 if len(p0_failed) == 0 else 1
+    return 0 if verdict in ("RELEASE_READY", "CONDITIONAL_PASS") else 1
 
 
 if __name__ == "__main__":

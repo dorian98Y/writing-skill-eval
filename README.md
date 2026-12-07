@@ -1,8 +1,6 @@
 # writing-skill-eval
 
-科研写作 SKILL / LLM 写作管线的验收框架：**18 条可机判标准 + 抗自证跨族盲评 + 确定性门禁**。
-
-它针对三类常见失真：同模型自评、CLI 别名伪装成不同模型族、选择性重跑后拼接分数。
+科研写作 SKILL / LLM 写作管线的可机判验收框架：18 条标准 + 端点级跨模型族盲评 + 确定性门禁，拦截同模型自评、CLI 别名伪装跨族与选择性重跑拼分。
 
 ## 30 秒验证
 
@@ -10,76 +8,61 @@
 bash run_demo.sh
 ```
 
-期望输出：
-
-```
-READY  -> RELEASE_READY  rc=0
-BLOCKED-> REJECT         rc=1  p0_failed=['STD-6.1','STD-6.2']
-REPLAY -> REJECT         rc=1  （真实审计重放，单指标看着过线）
-family_ok -> rc=0 / family_alias -> rc=1（同后端冒充两族被拦）
+```text
+[1/5 ready] FINAL VERDICT: RELEASE_READY | p0_failed=[] | p1_failed=[] | p1_conditional=[] (rc=0)
+[2/5 blocked] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
+[3/5 replay] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
+[4/5 family_ok] Family check: PASS | judges=3 distinct_families=3 (rc=0)
+[5/5 family_alias] Family check: FAIL | judges=2 distinct_families=2 (rc=1)
+  - J2: alias_spoof_detected=true
+  - endpoint shared by ['J1', 'J2'] (gateway.example) - same backend, not a distinct family
 DEMO PASSED (5/5)
 ```
 
-demo 不含真实语料、题目或模型输出，用合成与脱敏重放产物证明门禁双向可判。
+## 它拦住过什么
 
-## 它实际拦住过什么
-
-| 案例 | 表面看 | 框架判定 |
+| 案例 | 表面结论 | 框架判定 |
 |---|---|---|
-| 只看 Gwet's AC1 `0.6081`（过线 ≥0.60） | 「评审一致，可发布」 | **FAIL**：raw `0.6818`、ρ `0.3407`、位置一致 `0.4545` 三项同时不达 |
-| 44 次位置不一致 | 「裁判有 A/B 偏好」 | 对立翻号仅 **1/103**；43 次是 `WIN↔TIE` 卡在 1.5 分档边界 → 改分档，不是改顺序 |
-| 确定性指标全胜（`A1 4.562 vs 2.825`） | 「新版更好」 | **FAIL**：盲评 2胜/7负/23平，`NetWin -0.1562`、`Δ -0.356/35`；平局计入分母后劣势现形 |
-| 两个 judge 声称不同模型族 | 「跨族盲评成立」 | **FAIL**：同一 `endpoint_host` + `alias_spoof_detected=true` → 同后端 |
+| 只看 Gwet's AC1 `0.6081`（阈 `0.60`） | 「评审一致，可发布」 | **FAIL**：`raw_agreement` `0.6818`（阈 `0.80`）、`spearman_rho` `0.3407`（阈 `0.70`）、`min_pos_consistency` `0.4545`（阈 `0.80`）三项不达 |
+| 位置不一致 `44` 次 | 「裁判有 A/B 偏好」 | 对立翻号仅 `1/103`，`WIN↔TIE` 占 `43` 次 → 问题在分档边界而非顺序偏好 |
+| 确定性 `A1 4.562 vs 2.825` | 「新版全面更优」 | **FAIL**：盲评 `2胜/7负/23平`，`NetWin -0.1562`（阈 `+0.20`）、加权 `Δ -0.356/35`（阈 `+1.5`），最差单任务 `-3.000 / -1.750 / -1.500` |
+| 两 judge 声称不同模型族 | 「跨族盲评成立」 | **FAIL**：共享 `endpoint_host` 且 `alias_spoof_detected=true` → 同后端 |
 
-细节与复现命令见 [`docs/CASES.md`](docs/CASES.md)。
+完整数据与可复现命令见 [`docs/CASES.md`](docs/CASES.md)。
 
 ## 判定规则
 
 | 条件 | verdict | 退出码 |
 |---|---|---|
-| P0 全绿且 P1 全绿 | `RELEASE_READY` | 0 |
-| P0 全绿且 P1 恰 1 项 CONDITIONAL | `CONDITIONAL_PASS` | 0 |
-| 其余 | `REJECT` | 1 |
+| P0 全绿且 P1 全绿 | `RELEASE_READY` | `0` |
+| P0 全绿且 P1 恰 1 项 `CONDITIONAL` | `CONDITIONAL_PASS` | `0` |
+| 其余 | `REJECT` | `1` |
 
-18 条标准的阈值见 [`standards/STANDARDS.md`](standards/STANDARDS.md)。
+18 条标准与阈值见 [`standards/STANDARDS.md`](standards/STANDARDS.md)。
 
 ## 目录
 
-```
-standards/STANDARDS.md               18 条标准与阈值
-docs/CASES.md                        4 个真实案例：现象 -> 哪条判据拦住 -> 数字
-harness/build_verdict.py             聚合门禁：读 std_*.json -> verdict + 退出码
-harness/check_family_collision.py    裁判面板跨族验真（族名 + endpoint 双查）
-harness/check_eval_leakage.py        扫描候选 skill 是否泄漏评测集标识
-harness/sanitize_for_blind.py        盲评前去标识（主机路径、机构名、模型名等）
-fixtures/artifacts_blocked/          合成审计产物（预期 REJECT）
-fixtures/artifacts_ready/            合成审计产物（预期 RELEASE_READY）
-fixtures/case_replay_round9/         真实审计数值的脱敏重放（预期 REJECT）
-fixtures/judges_{ok,alias}.json      跨族面板正/反例
+```text
+standards/STANDARDS.md              18 条可机判标准与阈值
+docs/CASES.md                       4 个真实案例与复现命令
+harness/build_verdict.py            聚合门禁：读 19 个 std_*.json 输出 verdict 与退出码
+harness/check_family_collision.py   裁判面板跨族验真（模型族 + endpoint 双查）
+harness/check_eval_leakage.py       扫描候选 skill 是否泄漏评测集标识
+harness/sanitize_for_blind.py       盲评前去标识（主机路径、技能名、脚本名、内部标签、评测配置标识）
+fixtures/                           合成产物（ready / blocked）、脱敏重放（case_replay_round9）、面板样例（judges_*）
+run_demo.sh                         5 项门禁自检脚本
 ```
 
-## 接入自己的评测
+## 接入方式
 
-`build_verdict.py` 只消费 19 个 JSON，最小契约：
-
-```json
-{"status": "PASS", "measured": {"<指标>": 0.0}, "threshold": {"<指标>": 0.0}}
-```
-
-特殊项：`std_4_2_p0/p1`、`std_5_2`、`std_6_4` 用 `p0_status/p1_status`；`std_6_1` 另需 `eval_run_id / generator / judge_panel`。
+`build_verdict.py` 消费目录下 19 个 `std_*.json`，通用最小契约为 `{"status": "PASS", "measured": {...}, "threshold": {...}}`；特殊项：`std_4_2_p1.json` 需 `p0_runtime_check` 与 `p1_status`，`std_5_2.json` / `std_6_4.json` 需 `p0_status`、`p1_status`、`status`，`std_6_1.json` 另需 `eval_run_id`、`generator`、`judge_panel`，`std_5_1.json` 需 `measured.heldout_sha256_intact`。
 
 ```bash
-python3 harness/build_verdict.py --artifacts-dir <你的产物目录> --out verdict.json
+python3 harness/build_verdict.py --artifacts-dir <产物目录> --out verdict.json
 ```
 
-各 `std_*.json` 由你自己的审计器产出；本仓库不包含题目、参考正文、语料或盲评缓存。
+## 边界
 
-## 局限（明确未覆盖）
-
-- 只公开聚合与去标识层，不公开题目集、参考正文与语料分位资产。
-- 跨模型族盲评的采集端（多端点调用、配额重试、位置交换）不在本仓库内。
-- 1–6.2 的 `measured` 全部需要你自己的审计器填；框架只保证「不采信自报、不隐藏分支」。
-
-## License
-
-MIT，见 `LICENSE`；来源与边界见 `NOTICE.md`。
+- 仅公开标准、聚合门禁、跨族验真、泄漏扫描与去标识层；不含评测题目、参考正文、语料资产或模型输出。
+- 多端点盲评采集与各 `std_*.json` 审计器需由接入方自行提供；本框架只保证确定性聚合且不采信无证据自报。
+- 仅依赖 Python 标准库；MIT 协议见 [`LICENSE`](LICENSE)，声明见 [`NOTICE.md`](NOTICE.md)。

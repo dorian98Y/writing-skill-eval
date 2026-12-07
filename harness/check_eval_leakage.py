@@ -60,9 +60,11 @@ def scan_skill_leakage(skill_dir: Path) -> list[dict[str, Any]]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("skill_dir")
-    ap.add_argument("--out", default="")
+    ap = argparse.ArgumentParser(
+        description="STD-5.1 leakage detector: scan a candidate skill directory for held-out identifiers."
+    )
+    ap.add_argument("skill_dir", help="Candidate skill directory to scan recursively")
+    ap.add_argument("--out", default="", help="Optional output path for JSON leakage report")
     a = ap.parse_args()
     hits = scan_skill_leakage(Path(a.skill_dir))
     res = {"skill_leakage_hits": len(hits), "hits": hits, "status": "PASS" if len(hits) == 0 else "FAIL"}

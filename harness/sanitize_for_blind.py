@@ -2,22 +2,20 @@
 """Independent STD-6.1 Sanitizer: Strong De-Identification & Format Normalization for Blind Judging."""
 from __future__ import annotations
 
+import argparse
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 LEAK_PATTERNS = [
-    # replace with the skill name you are evaluating
+    # add your own skill / downstream-tool names here, e.g. (r"\bmy-skill\b", "skill_name")
     (r"\bwriting-skill\b", "skill_name"),
-    (r"\bbestpaper-writing\b", "skill_name:bestpaper-writing"),
-    (r"\bfigure-system\b", "skill_name:figure-system"),
-    (r"\bppt-master\b", "skill_name:ppt-master"),
-    (r"\binfohub-retrieval\b", "skill_name:infohub-retrieval"),
     (r"/home/[a-z0-9_]+/[^\s`'\")]+", "host_path"),
-    (r"\b(?:check_draft|style_metrics|check_figures|audit_docx_citations|docx_wordcount)\.py\b", "script_name"),
+    (r"\b(?:check_draft|style_metrics|check_figures)\.py\b", "script_name"),
     (r"\bTrack\s+[A-F]\b", "track_label"),
     (r"\[SKILL\]|\bREVIEWER_DISAGREE\b|\bAGREE_AND_REVISE\b|\bDELIBERATE_LIMITATION\b", "internal_tag"),
-    (r"\b(?:U_new|B0_baseline|B1_bestpaper|B2_v2\.0|H_ref)\b", "eval_config_id"),
+    (r"\b(?:U_new|B0|B1|B2|H_ref)\b", "eval_config_id"),
 ]
 
 
@@ -93,7 +91,8 @@ def load_sanitized_candidate(out_dir: Path, task: dict[str, Any]) -> tuple[str, 
             mt = main_p.read_text(encoding="utf-8", errors="ignore")
             tm = re.search(r"\\title\{([^}]*)\}", mt, re.S)
             if tm:
-                parts.append(f"# {re.sub(r'\\s+', ' ', tm.group(1)).strip()}")
+                title = re.sub(r"\s+", " ", tm.group(1)).strip()
+                parts.append(f"# {title}")
         if abs_p.exists():
             parts.append(abs_p.read_text(encoding="utf-8", errors="ignore"))
         if int_p.exists():
@@ -126,3 +125,39 @@ def load_sanitized_candidate(out_dir: Path, task: dict[str, Any]) -> tuple[str, 
     raw = ms.read_text(encoding="utf-8", errors="ignore") if ms.exists() else ""
     san = sanitize_text(raw, is_latex=False)
     return san, count_blind_leaks(san)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="STD-6.1 blind-review sanitizer: de-identify and normalize manuscripts."
+    )
+    ap.add_argument("input", help="Path to manuscript file (.md/.tex), or '-' for stdin")
+    ap.add_argument("--latex", action="store_true", help="Strip LaTeX boilerplate before sanitizing")
+    ap.add_argument("--href-parity", action="store_true", help="Also normalize citations and strip References (STD-6.3)")
+    ap.add_argument("--out", default="", help="Write sanitized text to this path instead of stdout")
+    ap.add_argument("--check-only", action="store_true", help="Scan input for blind-review leaks without redacting")
+    a = ap.parse_args()
+
+    raw = sys.stdin.read() if a.input == "-" else Path(a.input).read_text(encoding="utf-8", errors="ignore")
+    if a.check_only:
+        leaks = count_blind_leaks(raw)
+        print(f"Blind-leak check: {'PASS' if not leaks else 'FAIL'} (leaks={len(leaks)})")
+        for hit in leaks:
+            print(f"  - {hit['label']}: {hit['match']}")
+        return 0 if not leaks else 1
+
+    san = sanitize_text(raw, is_latex=a.latex)
+    if a.href_parity:
+        san = normalize_for_href_parity(san)
+    leaks = count_blind_leaks(san)
+    if a.out:
+        out_p = Path(a.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(san + ("\n" if san else ""), encoding="utf-8")
+    else:
+        sys.stdout.write(san + ("\n" if san else ""))
+    return 0 if not leaks else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

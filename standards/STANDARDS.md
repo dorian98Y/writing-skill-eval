@@ -1,4 +1,4 @@
-# 科研写作验收标准 v3.0（公开精简版）
+# 科研写作验收标准 v3.0（公开版）
 
 18 条可机判标准，用于验收一个科研写作 SKILL / LLM 写作管线。P0 = 硬门禁，任一 FAIL 即 `REJECT`；P1 至多 1 项 `CONDITIONAL` 方可 `CONDITIONAL_PASS`。
 
@@ -39,4 +39,4 @@
 | P0 全绿 且 P1 恰 1 项 CONDITIONAL | `CONDITIONAL_PASS` | 0 |
 | 其余 | `REJECT` | 1 |
 
-聚合实现见 `harness/build_verdict.py`：它只读 `std_*.json` 里的 `status / measured / threshold / evidence_path`，不含任何判断逻辑的隐藏分支。
+聚合实现见 `harness/build_verdict.py`：它只读 `std_*.json` 里的状态字段与 `measured` / `threshold`，写出 `evidence_path` 与顶层 `verdict`，不含任何判断逻辑的隐藏分支。

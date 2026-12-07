@@ -14,9 +14,11 @@ from pathlib import Path
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("judges_json", help="JSON array of judge records")
-    ap.add_argument("--out", default="")
+    ap = argparse.ArgumentParser(
+        description="Verify STD-6.1 judge panel cross-family eligibility (canonical family + endpoint host)."
+    )
+    ap.add_argument("judges_json", help="JSON file containing a judge array or {judge_panel|judges: [...]}")
+    ap.add_argument("--out", default="", help="Optional output path for JSON check report")
     a = ap.parse_args()
 
     judges = json.loads(Path(a.judges_json).read_text(encoding="utf-8"))
@@ -47,6 +49,8 @@ def main() -> int:
             problems.append(f"endpoint shared by {ids} ({ep}) - same backend, not a distinct family")
 
     distinct = len(families)
+    if distinct < 2:
+        problems.append(f"insufficient distinct families: {distinct} < 2")
     res = {
         "status": "PASS" if not problems and distinct >= 2 else "FAIL",
         "judges": len(judges),
@@ -55,7 +59,9 @@ def main() -> int:
         "problems": problems,
     }
     if a.out:
-        Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        out_p = Path(a.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Family check: {res['status']} | judges={res['judges']} distinct_families={distinct}")
     for p in problems:
         print(f"  - {p}")
