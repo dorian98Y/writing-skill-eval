@@ -9,14 +9,16 @@ bash run_demo.sh
 ```
 
 ```text
-[1/5 ready] FINAL VERDICT: RELEASE_READY | p0_failed=[] | p1_failed=[] | p1_conditional=[] (rc=0)
-[2/5 blocked] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
-[3/5 replay] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
-[4/5 family_ok] Family check: PASS | judges=3 distinct_families=3 (rc=0)
-[5/5 family_alias] Family check: FAIL | judges=2 distinct_families=2 (rc=1)
+[1/6 ready] FINAL VERDICT: RELEASE_READY | p0_failed=[] | p1_failed=[] | p1_conditional=[] (rc=0)
+[2/6 blocked] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
+[3/6 replay] FINAL VERDICT: REJECT | p0_failed=['STD-6.1', 'STD-6.2'] | p1_failed=[] | p1_conditional=['STD-6.3(P1)'] (rc=1)
+[4/6 family_ok] Family check: PASS | judges=3 distinct_families=3 (rc=0)
+[5/6 family_alias] Family check: FAIL | judges=2 distinct_families=2 (rc=1)
   - J2: alias_spoof_detected=true
   - endpoint shared by ['J1', 'J2'] (gateway.example) - same backend, not a distinct family
-DEMO PASSED (5/5)
+[6/6 leak:planted] Leakage check: FAIL (hits=1, signatures=3) (rc=1)
+[6/6 leak:clean] Leakage check: PASS (hits=0, signatures=3) (rc=0)
+DEMO PASSED (6/6)
 ```
 
 ## 它拦住过什么
@@ -47,10 +49,10 @@ standards/STANDARDS.md              18 条可机判标准与阈值
 docs/CASES.md                       4 个真实案例与复现命令
 harness/build_verdict.py            聚合门禁：读 19 个 std_*.json 输出 verdict 与退出码
 harness/check_family_collision.py   裁判面板跨族验真（模型族 + endpoint 双查）
-harness/check_eval_leakage.py       扫描候选 skill 是否泄漏评测集标识
+harness/check_eval_leakage.py       扫描候选 skill 是否泄漏评测集标识（`--signatures` 指向自己的 JSON）
 harness/sanitize_for_blind.py       盲评前去标识（主机路径、技能名、脚本名、内部标签、评测配置标识）
 fixtures/                           合成产物（ready / blocked）、脱敏重放（case_replay_round9）、面板样例（judges_*）
-run_demo.sh                         5 项门禁自检脚本
+run_demo.sh                         6 项门禁自检脚本
 ```
 
 ## 接入方式

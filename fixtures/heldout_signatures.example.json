@@ -1,0 +1,5 @@
+[
+  {"pattern": "10\\.0000/example\\.heldout\\.001", "label": "held-out DOI (synthetic example)"},
+  {"pattern": "\\bEX-SAMPLE-42\\b", "label": "held-out compound code (synthetic example)"},
+  {"pattern": "\\bUnique\\s+Benchmark\\s+Signature\\b", "label": "held-out benchmark phrase (synthetic example)"}
+]

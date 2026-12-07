@@ -9,7 +9,10 @@
     {
       "judge_id": "J1",
       "resolved_canonical_family": "family-alpha",
-      "complete_22": true,
+      "complete_22": false,
+      "completed_matchups": 15,
+      "total_matchups": 22,
+      "completed_calls": 31,
       "pos_consistency": 0.4,
       "mean_slot_a_bias": 0.0667,
       "evidence_quote_grounded_rate": 1.0

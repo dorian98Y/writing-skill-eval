@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Independent STD-5.1 Leakage Detector: verify candidate skill contains ZERO Held-Out identifiers."""
+"""STD-5.1 leakage detector: verify a candidate skill contains ZERO held-out identifiers.
+
+Signature lists are NOT shipped with real values. Point `--signatures` at your own
+JSON (see fixtures/heldout_signatures.example.json for the shape) so that publishing
+this harness cannot reveal your held-out set.
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,41 +14,24 @@ import sys
 from pathlib import Path
 from typing import Any
 
+
 def write_json(path, data):
-    import json
-    from pathlib import Path as _P
-    p = _P(path)
+    p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-# Held-Out unique identifiers (DOIs, compounds, dataset names, exact benchmark signatures)
-HELDOUT_SIGNATURES = [
-    # H_C1 (10.1021/jacsau.5c00830)
-    (r"10\.1021/jacsau\.5c00830", "H_C1 DOI"),
-    (r"\bL·1g\b|\bL·1k\b|\bL·1j\b|\bepi-1g\b", "H_C1 chiral cation code"),
-    (r"benzhydrylamide", "H_C1 substrate"),
-    # H_C2 (10.1039/d4ee01841a)
-    (r"10\.1039/d4ee01841a", "H_C2 DOI"),
-    (r"\[N4444\]\[TFSI\]|tetrabutylammonium\s+bistriflimide", "H_C2 additive"),
-    (r"HIM-SIMS", "H_C2 unique characterization"),
-    # H_C3 (10.1039/d5ee01250c)
-    (r"10\.1039/d5ee01250c", "H_C3 DOI"),
-    (r"\bLiPO2F2\b|\bHPO2F2\b", "H_C3 fluorophosphate salt"),
-    (r"\bHYSCORE\b|soulbrain\s+MI\s+PuriEL", "H_C3 EPR/electrolyte signature"),
-    # H_C4 (CO2RR unseen rebuttal)
-    (r"\bCu-Sn-SAA\b", "H_C4 catalyst code"),
-    (r"109\.6%", "H_C4 exact FE sum"),
-    # H_C5 (10.1039/d5sc03817k)
-    (r"10\.1039/d5sc03817k", "H_C5 DOI"),
-    (r"Ir\(mpiq\)2acac|\bB3PyMPM\b|\bDPPyA\b", "H_C5 OLED stack compounds"),
-    # H_M1..H_M3 (unseen ML award papers)
-    (r"Generative\s+Image\s+Dynamics", "H_M1 hidden paper title"),
-    (r"\bScaleAR\b|Visual\s+Autoregressive\s+Modeling", "H_M2 hidden paper title"),
-    (r"PRISM\s+Alignment\s+Dataset", "H_M3 hidden paper title"),
-]
+
+DEFAULT_SIGNATURES = Path(__file__).resolve().parent.parent / "fixtures" / "heldout_signatures.example.json"
 
 
-def scan_skill_leakage(skill_dir: Path) -> list[dict[str, Any]]:
+def load_signatures(path: Path | None) -> list[tuple[str, str]]:
+    if path is None or not Path(path).is_file():
+        return []
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))
+    return [(r["pattern"], r.get("label", "signature")) for r in rows]
+
+
+def scan_skill_leakage(skill_dir: Path, signatures: list[tuple[str, str]]) -> list[dict[str, Any]]:
     hits = []
     exts = {".md", ".py", ".tex", ".json", ".jsonl", ".txt", ".html"}
     for p in sorted(skill_dir.rglob("*")):
@@ -51,7 +39,7 @@ def scan_skill_leakage(skill_dir: Path) -> list[dict[str, Any]]:
             continue
         rel = str(p.relative_to(skill_dir))
         txt = p.read_text(encoding="utf-8", errors="ignore")
-        for pat, desc in HELDOUT_SIGNATURES:
+        for pat, desc in signatures:
             m = re.search(pat, txt, re.I)
             if m:
                 ln = txt.count("\n", 0, m.start()) + 1
@@ -64,13 +52,23 @@ def main() -> int:
         description="STD-5.1 leakage detector: scan a candidate skill directory for held-out identifiers."
     )
     ap.add_argument("skill_dir", help="Candidate skill directory to scan recursively")
+    ap.add_argument("--signatures", default=str(DEFAULT_SIGNATURES),
+                    help="JSON list of {pattern,label}; defaults to the bundled synthetic example")
     ap.add_argument("--out", default="", help="Optional output path for JSON leakage report")
     a = ap.parse_args()
-    hits = scan_skill_leakage(Path(a.skill_dir))
-    res = {"skill_leakage_hits": len(hits), "hits": hits, "status": "PASS" if len(hits) == 0 else "FAIL"}
+
+    sigs = load_signatures(Path(a.signatures) if a.signatures else None)
+    if not sigs:
+        print(f"WARNING: no signatures loaded from {a.signatures}", file=sys.stderr)
+        print("Leakage check: SKIPPED (0 signatures configured)")
+        return 2
+
+    hits = scan_skill_leakage(Path(a.skill_dir), sigs)
+    res = {"skill_leakage_hits": len(hits), "signatures_used": len(sigs),
+           "hits": hits, "status": "PASS" if len(hits) == 0 else "FAIL"}
     if a.out:
         write_json(Path(a.out), res)
-    print(f"Leakage check: {res['status']} (hits={len(hits)})")
+    print(f"Leakage check: {res['status']} (hits={len(hits)}, signatures={len(sigs)})")
     return 0 if len(hits) == 0 else 1
 
 
