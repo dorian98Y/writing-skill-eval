@@ -88,6 +88,18 @@ Every number below exists because a simpler number gives the wrong answer. The r
 | deterministic A1 | Are facts and formatting correct? | Mistaking correctness for readability |
 | `endpoint_host`, `alias_spoof_detected` | Are the judges actually independent? | One backend wearing two names |
 
+## What a defect looks like on the page
+
+Four synthetic examples, one per case. They show the defect in prose; they are not excerpts from any manuscript.
+
+**Synthetic example (polite agreement).** The blind review uses a 7-dimension, 35-point scale, and both versions usually land mid-scale. Take three pairs: rater A gives 25, 26, 25 and rater B gives 26, 25, 26. Their scores sit in a narrow band, so Gwet's AC1, which measures agreement beyond chance, still clears `0.60`; yet on which version is better they disagree on all three. The real round had `gwet_ac1` `0.6081` with `spearman_rho` at `0.3407`, which is this exact pattern.
+
+**Synthetic example.** On the 35-point scale, the two drafts differ by roughly `1.5` points, and a missing solvent ratio in the methods paragraph accounts for about `0.5` of that. Order alone shifts the measured gap by a couple of tenths: with A first it reads `1.6` and A wins, with B first it reads `1.4` and the pair ties. The rater is not favouring a slot: the `1.5`-point win/tie line has no written rule for what counts as a real difference.
+
+**Synthetic example (all green, lower score).** The old methods paragraph read "stirred at 80 °C for 2 h, cooled, yield 82%, characterization in Figure 2" and occasionally tripped a format check. To raise the script score, which moved A1 from `2.825` to `4.562`, the new version replaced it with "the product was synthesized under standard conditions and characterized; the reaction proceeded efficiently." Nothing trips the checker now, but reviewers deduct on M2 (no reproducible parameters) and M7 ("efficient" instead of measured data). The real blind review, `2W/7L/23T` with a worst task at `-3.000`, is this kind of regression.
+
+**Synthetic example (one backend, two names).** A team routes its reviews through one API gateway and registers `J1` as `family-alpha` and `J2` as `family-beta`; on paper the panel is cross-family. But both resolve to the same `endpoint_host` (`gateway.example` in `fixtures/judges_alias.json`), and `J2` trips `alias_spoof_detected=true`. That is one reviewer scoring under two names: agreement between them is guaranteed, not evidence.
+
 ## One case, end to end: "the new version is better"
 
 **The claim.** Deterministic A1 rose from `2.825` to `4.562`, and every script-checkable item passed. On that basis the new version was about to become the default.
@@ -219,5 +231,6 @@ python3 harness/build_verdict.py --artifacts-dir <artifacts> --out verdict.json
 ## Boundaries
 
 - Only the standards, the gate, family verification, leakage scanning and de-identification are published. No prompts, reference text, corpora or model outputs.
+- Case excerpts marked **Synthetic example** are illustrative, not manuscript text.
 - Multi-endpoint blind-review collection and the per-standard auditors are not included; bring your own. The gate guarantees deterministic aggregation and rejects missing or malformed artifacts, but whether a `measured` value is true is the auditor's responsibility.
 - Standard library only. MIT, see [`LICENSE`](LICENSE); scope and provenance in [`NOTICE.md`](NOTICE.md) ([中文](NOTICE.zh-CN.md)).
