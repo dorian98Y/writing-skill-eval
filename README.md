@@ -1,6 +1,6 @@
 # writing-skill-eval
 
-科研写作 SKILL / LLM 写作管线的可机判验收框架：18 条标准 + 端点级跨模型族盲评 + 确定性门禁，拦截同模型自评、CLI 别名伪装跨族与选择性重跑拼分。
+**这是验收框架，不是写作 skill。** 它不生成任何文字，只判断一条科研写作管线是否达标、以及它的评分本身是否可信：18 条可机判标准 + 端点级跨模型族盲评 + 确定性门禁，拦截同模型自评、CLI 别名伪装跨族、选择性重跑拼分。
 
 ## 30 秒验证
 
@@ -52,6 +52,7 @@ harness/check_family_collision.py   裁判面板跨族验真（模型族 + endpo
 harness/check_eval_leakage.py       扫描候选 skill 是否泄漏评测集标识（`--signatures` 指向自己的 JSON）
 harness/sanitize_for_blind.py       盲评前去标识（主机路径、技能名、脚本名、内部标签、评测配置标识）
 fixtures/                           合成产物（ready / blocked）、脱敏重放（case_replay_round9）、面板样例（judges_*）
+integrations/hermes-skill.md        瘦入口：只写何时用、跑什么、怎么判（不复制实现）
 run_demo.sh                         6 项门禁自检脚本
 ```
 
