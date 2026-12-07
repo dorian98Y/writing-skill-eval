@@ -1,42 +1,44 @@
-# 科研写作验收标准 v3.0（公开版）
+# Acceptance Standards v3.0 (public edition)
 
-18 条可机判标准，用于验收一个科研写作 SKILL / LLM 写作管线。P0 = 硬门禁，任一 FAIL 即 `REJECT`；P1 至多 1 项 `CONDITIONAL` 方可 `CONDITIONAL_PASS`。
+English | [中文](STANDARDS.zh-CN.md)
 
-## 0. 三条抗失真原则
+18 machine-checkable standards for accepting a scientific-writing skill or LLM writing pipeline. P0 = hard gate; any P0 failure means `REJECT`. At most one P1 may be `CONDITIONAL` for `CONDITIONAL_PASS`.
 
-1. **端点级跨模型族**：裁判必须来自不同模型族，且以 API 响应的真实 model id 验真；CLI 别名、同一底层端点冒充不同族一律判泄漏。
-2. **原子盲评**：同一批次内全部候选、全部题目一次评完，禁止选择性重跑后与旧分拼接。
-3. **无证据不通过**：每项标准必须留下可复算的 measured / threshold / evidence，自报一律不采信。
+## 0. Three anti-distortion principles
 
-## 1. 标准矩阵
+1. **Endpoint-level cross-family judges.** Each judge must resolve to a distinct model family, verified against the real `model` id in the API response. CLI aliases or two names behind one endpoint are treated as leakage.
+2. **Atomic blind review.** Every candidate and every task is scored in one batch. Re-running a subset and stitching the new scores onto old ones is forbidden.
+3. **No evidence, no pass.** Every standard must leave recomputable `measured` / `threshold` / `evidence`. Self-reports are not accepted.
 
-| # | 支柱 | 标准 | 门禁 | 核心阈值 |
+## 1. Standard matrix
+
+| # | Pillar | Standard | Gate | Core threshold |
 |---|---|---|---|---|
-| 1.1 | 统一与边界 | 入口渐进披露与索引预算 | P0 | description ≤ 60 字符；SKILL.md ≤ 150 行且 ≤ 18 KB；路由覆盖 100% |
-| 1.2 | 统一与边界 | 相邻技能硬边界、零重复实现 | P0 | 旧路径/重复实现 = 0；12 题轨迹路由 = 100% |
-| 1.3 | 统一与边界 | 全库链接、跨文档规则一致性 | P0 | 断链 = 0；文档-代码偏差 = 0；结构/引文错配 = 0 |
-| 2.1 | 本机可执行 | 解释器自适配与 CLI/JSON 契约 | P0 | 全脚本默认 `python3 --help` = 100%；校验脚本 `--json` = 100% |
-| 2.2 | 本机可执行 | DOCX/CJK/PDF/CDXML 脚本精度 | P0 | 双语字词误差 ≤ ±1%；引用故障拦截 100%；误报 0% |
-| 2.3 | 本机可执行 | 跨领域识别器泛化 | P0 | 总准确率 ≥ 95%；化学/ML 召回各 ≥ 95%；6 子领域单类 ≥ 80% |
-| 3.1 | 错误拦截 | 物理化学硬错误注入拦截 | P0 | 总拦截 ≥ 95%；致命红线 100%；跨行鲁棒 100% |
-| 3.2 | 错误拦截 | 零编造、DOI/信任链审计 | P0 | 编造 = 0；`DOI_MISMATCH` = 0；范围错配识破 100% |
-| 3.3 | 错误拦截 | 洁净顶刊语料低误报 | P0 | 非作者偏好误报 ≤ 5%；合法语法边界误报 0% |
-| 3.4 | 错误拦截 | 返修完整性、反阿谀、红队召回 | P0 | 意见覆盖 100%；升格 P1 100%；红队召回 ≥ 80%（致命 100%） |
-| 4.1 | 独立语料 | 双域分位语料资产 | P0 | 摘要 ≥ 120 / 引言 ≥ 50 / RM ≥ 30；白名单研究论文 100%；评测 DOI 交集 = 0 |
-| 4.2 | 独立语料 | 分位门槛与单一事实源 | P0/P1 | 四节解析 + `--json` = 100%；硬编码魔数差异 = 0；化学 8 项达标 ≥ 85%；ML 0 ERROR |
-| 5.1 | 真实基准 | 真实案例库与 SHA-256 留出隔离 | P0 | Dev ≥ 8 + Locked ≥ 8（化 65% / ML 35%）；真实来源 ≥ 60%；泄漏 = 0 |
-| 5.2 | 真实基准 | 重建论文的科学结论召回 | P0/P1 | 矛盾/禁推/无源幻觉 = 0；平均召回 ≥ 85%，单篇 ≥ 75% |
-| 6.1 | 抗自证盲评 | 跨模型族盲评与 7 维量表 | P0 | 族交集 = ∅；去标识泄漏/截断 = 0；位置一致 ≥ 80%；raw ≥ 80% 且 AC1 ≥ 0.60 且 ρ ≥ 0.70 |
-| 6.2 | 质量提质 | 因果对照增益 | P0 | vs 裸模型 NetWin ≥ +0.50 且 Δ ≥ +3.5/35；vs 旧版 ≥ +0.20 且 Δ ≥ +1.5/35；ML Δ ≥ −0.5 且胜平 ≥ 66% |
-| 6.3 | 顶刊像真度 | 外部已发表原文锚定 | P1 | `D_IQR ≤ 1.25`；`human_gap ≤ 3.0/35`；`parity_dim_ratio ≥ 3/7`；M7 ≥ 4.0 且 0 篇 < 3.5 |
-| 6.4 | 运行闭环 | 按需加载、零跨轨、脚本实跑 | P0/P1 | 自报-实跑不一致 = 0；必读加载 ≥ 95%；跨轨误读 = 0；校验实跑 100% |
+| 1.1 | Unification | Progressive disclosure and index budget | P0 | description ≤ 60 chars; SKILL.md ≤ 150 lines and ≤ 18 KB; routing coverage 100% |
+| 1.2 | Unification | Adjacent-skill boundaries, zero duplicate implementation | P0 | legacy paths / duplicate implementations = 0; 12-task routing = 100% |
+| 1.3 | Unification | Link integrity and cross-document consistency | P0 | broken links = 0; doc-code drift = 0; structure/citation mismatch = 0 |
+| 2.1 | Runnable locally | Interpreter self-adaptation and CLI/JSON contract | P0 | all scripts `python3 --help` = 100%; checker `--json` = 100% |
+| 2.2 | Runnable locally | DOCX/CJK/PDF/CDXML tool accuracy | P0 | bilingual word count error ≤ ±1%; citation-fault interception 100%; false positives 0% |
+| 2.3 | Runnable locally | Cross-domain detector generalisation | P0 | overall accuracy ≥ 95%; chem and ML recall each ≥ 95%; 6 chem subfields each ≥ 80% |
+| 3.1 | Error interception | Physical-chemistry fault injection | P0 | total interception ≥ 95%; fatal red lines 100%; line-wrap robustness 100% |
+| 3.2 | Error interception | Zero fabrication, DOI and trust-chain audit | P0 | fabricated items = 0; `DOI_MISMATCH` = 0; scope mismatch detected 100% |
+| 3.3 | Error interception | Low false-positive rate on clean published prose | P0 | non-preference hard errors ≤ 5%; legal-boundary false positives 0% |
+| 3.4 | Error interception | Rebuttal completeness, anti-sycophancy, red-team recall | P0 | comment coverage 100%; editor escalation to P1 100%; red-team recall ≥ 80% (fatal 100%) |
+| 4.1 | Independent corpus | Dual-domain percentile corpus assets | P0 | abstracts ≥ 120 / intros ≥ 50 / results+methods ≥ 30; whitelisted research articles 100%; eval DOI overlap = 0 |
+| 4.2 | Independent corpus | Percentile thresholds from a single source of truth | P0/P1 | four-section parsing + `--json` = 100%; hardcoded magic numbers = 0; chem 8 metrics pass ≥ 85%; ML 0 ERROR |
+| 5.1 | Real benchmark | Real case library with SHA-256 held-out isolation | P0 | dev ≥ 8 + locked ≥ 8 (chem 65% / ML 35%); real provenance ≥ 60%; leakage = 0 |
+| 5.2 | Real benchmark | Scientific-claim recall on reconstructed papers | P0/P1 | contradictions / forbidden inferences / unsourced hallucinations = 0; mean recall ≥ 85%, per paper ≥ 75% |
+| 6.1 | Anti-self-scoring | Cross-family blind review on a 7-dimension scale | P0 | family intersection = ∅; de-identification leaks or truncation = 0; position consistency ≥ 80%; raw ≥ 80% and AC1 ≥ 0.60 and ρ ≥ 0.70 |
+| 6.2 | Quality gain | Causal comparison against controls | P0 | vs bare model NetWin ≥ +0.50 and Δ ≥ +3.5/35; vs previous version ≥ +0.20 and Δ ≥ +1.5/35; ML Δ ≥ −0.5 and win+tie ≥ 66% |
+| 6.3 | Journal fidelity | Anchoring against externally published text | P1 | `D_IQR ≤ 1.25`; `human_gap ≤ 3.0/35`; `parity_dim_ratio ≥ 3/7`; M7 ≥ 4.0 with no paper < 3.5 |
+| 6.4 | Runtime closure | Load-on-demand compliance, zero cross-track reads, real execution | P0/P1 | self-report vs execution mismatch = 0; required reads ≥ 95%; cross-track reads = 0; checkers actually executed 100% |
 
-## 2. 判定
+## 2. Verdict
 
-| 条件 | verdict | 退出码 |
+| Condition | verdict | exit code |
 |---|---|---|
-| P0 全绿 且 P1 全绿 | `RELEASE_READY` | 0 |
-| P0 全绿 且 P1 恰 1 项 CONDITIONAL | `CONDITIONAL_PASS` | 0 |
-| 其余 | `REJECT` | 1 |
+| All P0 pass and all P1 pass | `RELEASE_READY` | 0 |
+| All P0 pass and exactly one P1 is `CONDITIONAL` | `CONDITIONAL_PASS` | 0 |
+| Anything else | `REJECT` | 1 |
 
-聚合实现见 `harness/build_verdict.py`：它只读 `std_*.json` 里的状态字段与 `measured` / `threshold`，写出 `evidence_path` 与顶层 `verdict`，不含任何判断逻辑的隐藏分支。
+Aggregation lives in `harness/build_verdict.py`. It reads only `status / measured / threshold / evidence_path` from each `std_*.json` and has no hidden branches.

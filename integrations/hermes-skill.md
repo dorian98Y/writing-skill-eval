@@ -1,43 +1,45 @@
 ---
 name: writing-skill-eval
-description: "Use when 验收写作管线或评审打分是否可信。18 条机判门禁。"
+description: "Use when validating a writing pipeline or its review scores."
 ---
 
-# writing-skill-eval（瘦入口）
+# writing-skill-eval (thin entry point)
 
-本文件只是入口说明，实现不在此处。仓库：`writing-skill-eval`；本地默认路径 `~/projects/writing-skill-eval`。
+English | [中文](hermes-skill.zh-CN.md)
 
-## 何时用
+This file is an entry point, not the implementation. Repository: `writing-skill-eval`, default local path `~/projects/writing-skill-eval`.
 
-- 有人声称「新版写作 SKILL/LLM 比旧版好」，要判断这个结论是否成立
-- 要用 LLM 做同行评审、需要证明评审本身没有位置偏差或同族自评
-- 写作管线要发版，需要一条明确的放行/拦截判据
+## When to use
 
-## 三步
+- Someone claims a new writing skill/LLM version is better than the old one and you must decide
+- You are using an LLM as a peer reviewer and need to show it has no position bias or same-family self-scoring
+- A writing pipeline is being released and needs an explicit pass/block criterion
+
+## Three steps
 
 ```bash
 cd ~/projects/writing-skill-eval
-bash run_demo.sh                      # 先确认框架本身可用：必须 DEMO PASSED (6/6)
-python3 harness/build_verdict.py --artifacts-dir <你的 std_*.json 目录> --out verdict.json
+bash run_demo.sh                      # confirm the harness itself works: must print DEMO PASSED (6/6)
+python3 harness/build_verdict.py --artifacts-dir <your std_*.json dir> --out verdict.json
 ```
 
-`std_*.json` 由你自己的审计器产出，最小契约 `{"status","measured","threshold"}`。
+The `std_*.json` files come from your own auditors. Minimal contract: `{"status","measured","threshold"}`.
 
-## 判据（读 verdict 与退出码）
+## Verdict
 
+```text
+rc=0 + RELEASE_READY      all P0, all P1 pass          -> ship
+rc=0 + CONDITIONAL_PASS   all P0, exactly one P1 CONDITIONAL -> ship with a note
+rc=1 + REJECT             anything else                -> block
 ```
-rc=0 + RELEASE_READY      P0 全绿、P1 全绿      -> 可发布
-rc=0 + CONDITIONAL_PASS   P0 全绿、P1 恰 1 项 CONDITIONAL -> 可发布并标注
-rc=1 + REJECT             其余                   -> 不许发布
-```
 
-## 硬规则
+## Hard rules
 
-1. 不采信任何自报数字，只认 `measured` 与可复算证据。
-2. 阈值只升不降；解释不了就写 `BLOCKED`，不许伪 PASS。
-3. 盲评的裁判必须真跨模型族（`check_family_collision.py`），同 endpoint 即同族。
-4. 平局计入分母；只报平均分会把劣势稀释成「基本持平」。
+1. Never accept self-reported numbers; only `measured` plus recomputable evidence.
+2. Thresholds only go up. If you cannot explain a failure, write `BLOCKED` rather than a fake pass.
+3. Blind-review judges must be truly cross-family (`check_family_collision.py`); one endpoint means one family.
+4. Ties belong in the denominator. Reporting only mean scores dilutes a loss into "roughly equal".
 
-## 边界
+## Boundary
 
-不含评测题目、参考正文、语料与模型输出，也不含多端点采集端。要完整跑盲评，需自备题目与 API。
+No evaluation prompts, reference text, corpora or model outputs, and no multi-endpoint collection. To run a full blind review you supply the tasks and API access.
