@@ -5,6 +5,8 @@ English | [中文](CASES.zh-CN.md)
 These four cases come from one acceptance run on a scientific-writing pipeline. The numbers are real audit results with identifiers removed. Cases 1 to 3 reproduce directly from this repository; case 4's rule is exercised by `bash run_demo.sh` with a minimal negative example.
 
 Each case follows the same order: what happened, why the wrong conclusion looked right, how the harness split the problem, what was changed afterwards, and the rule that stayed.
+These four cases are not isolated mistakes but four breakpoints on one chain: reading a single metric (case 1), attributing disagreement between metrics (case 2), substituting objective scores for subjective ones (case 3), and the independence of the panel itself (case 4). Miss any one and the conclusion downstream does not hold.
+
 
 ---
 
@@ -31,6 +33,12 @@ The verdict changed from "consistent, shippable" to FAIL, and "reading AC1 alone
 ### The rule that stayed
 
 **Agreement is a conjunction, not a weighted average.** No single statistic passing constitutes a pass, and a report that omits one of the four is treated as untested.
+
+### What it means in practice
+
+- **How it reaches you**: you have several raters or several metrics, exactly one clears its threshold, and the round gets treated as consensus. It happens most when scores cluster in the middle.
+- **The cost of getting it wrong**: a panel where nobody wants to give a low score reads as agreement, and you publish or reject on it. The conclusion will not replicate.
+- **Check you can run now**: report all four numbers together (raw agreement, AC1, rank correlation, position consistency). If one is missing, the round cannot support a decision.
 
 ### Reproduce
 
@@ -73,6 +81,12 @@ The fix moved from presentation order to score resolution: define what 1.5 means
 
 **Position bias and score resolution are two quantities and must be reported separately.** Reporting only the inconsistency count makes a granularity defect look like rater unfairness; reporting only opposite flips hides instability at the boundary.
 
+### What it means in practice
+
+- **How it reaches you**: the same pair changes verdict when you swap the order, so the first instinct is rater bias and the fix becomes randomising order or adding raters.
+- **The cost of getting it wrong**: you fix the wrong layer. When order is not the cause, randomisation changes nothing except burning another review budget, and the resolution problem stays exactly where it was.
+- **Check you can run now**: compute the opposite-flip share first. Below 5 percent, stop looking at order preference and look at tie handling and score granularity instead.
+
 ### Reproduce
 
 ```bash
@@ -108,6 +122,12 @@ The default did not switch. The next round rewrote only those three tasks, focus
 ### The rule that stayed
 
 **Deterministic metrics and subjective blind review cannot substitute for each other.** More correct facts do not make a better paper, and a higher blind score does not mean the hard errors are gone. Report both, and never let ties leave the denominator.
+
+### What it means in practice
+
+- **How it reaches you**: everything a script can measure (facts, formatting, citations) improves, so the new version becomes the default by default.
+- **The cost of getting it wrong**: you ship something more correct and harder to read. The dashboard is green while readers and reviewers get a worse manuscript, and that regression appears in no automatic metric.
+- **Check you can run now**: every "better" claim must report deterministic metrics and blind net-win / weighted delta together, with the tie policy stated. When they conflict, blind review decides whether to ship and deterministic metrics only act as red lines.
 
 ### Reproduce
 
@@ -149,6 +169,12 @@ The panel was downgraded from five families to four complete plus one partial, w
 ### The rule that stayed
 
 **Cross-family is an endpoint fact, not a naming fact.** De-duplicate on `endpoint_host` and check `alias_spoof_detected`; record per-family completion counts; never let a missing family hide inside a mean.
+
+### What it means in practice
+
+- **How it reaches you**: you use several models to avoid self-scoring, but their calls all route through one gateway, proxy or aggregator.
+- **The cost of getting it wrong**: every agreement number is void. One backend agreeing with itself is inevitable, not evidence, and calling it "multi-model validation" is false independence.
+- **Check you can run now**: run `check_family_collision.py` on the judge config before spending anything. A shared endpoint or `alias_spoof_detected` voids the round; adding more same-family judges does not repair it.
 
 ### Reproduce
 

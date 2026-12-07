@@ -32,7 +32,7 @@ DEMO PASSED (6/6)
 | 确定性 `A1 4.562 vs 2.825` | 「新版全面更优」 | **FAIL**：盲评 `2胜/7负/23平`，`NetWin -0.1562`（阈 `+0.20`）、加权 `Δ -0.356/35`（阈 `+1.5`），最差单任务 `-3.000 / -1.750 / -1.500` |
 | 两 judge 声称不同模型族 | 「跨族盲评成立」 | **FAIL**：共享 `endpoint_host` 且 `alias_spoof_detected=true` → 同后端 |
 
-完整数据与可复现命令见 [`docs/CASES.md`](docs/CASES.md)。
+完整叙事（情形、误判理由、处理动作、实际意义）与可复现命令见 [`docs/CASES.zh-CN.md`](docs/CASES.zh-CN.md)（[English](docs/CASES.md)）。
 
 ## 判定规则
 
@@ -42,7 +42,7 @@ DEMO PASSED (6/6)
 | P0 全绿且 P1 恰 1 项 `CONDITIONAL` | `CONDITIONAL_PASS` | `0` |
 | 其余 | `REJECT` | `1` |
 
-18 条标准与阈值见 [`standards/STANDARDS.md`](standards/STANDARDS.md)。
+18 条标准与阈值见 [`standards/STANDARDS.zh-CN.md`](standards/STANDARDS.zh-CN.md)（[English](standards/STANDARDS.md)）。
 
 ## 目录
 
@@ -70,4 +70,4 @@ python3 harness/build_verdict.py --artifacts-dir <产物目录> --out verdict.js
 
 - 仅公开标准、聚合门禁、跨族验真、泄漏扫描与去标识层；不含评测题目、参考正文、语料资产或模型输出。
 - 多端点盲评采集与各 `std_*.json` 审计器需由接入方自行提供；本框架只保证确定性聚合且不采信无证据自报。
-- 仅依赖 Python 标准库；MIT 协议见 [`LICENSE`](LICENSE)，声明见 [`NOTICE.md`](NOTICE.md)。
+- 仅依赖 Python 标准库；MIT 协议见 [`LICENSE`](LICENSE)，声明见 [`NOTICE.zh-CN.md`](NOTICE.zh-CN.md)（[English](NOTICE.md)）。

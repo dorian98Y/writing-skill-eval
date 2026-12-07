@@ -36,7 +36,7 @@ No network, no API key. Fixtures are synthetic, plus one anonymized replay of a 
 | Deterministic `A1 4.562 vs 2.825` | "New version is better across the board" | **FAIL**: blind review `2W/7L/23T`, `NetWin -0.1562` (thr `+0.20`), weighted `Δ -0.356/35` (thr `+1.5`), worst tasks `-3.000 / -1.750 / -1.500` |
 | Two judges claiming distinct families | "Cross-family review holds" | **FAIL**: shared `endpoint_host` and `alias_spoof_detected=true`, i.e. one backend |
 
-Full numbers and copy-paste commands: [`docs/CASES.md`](docs/CASES.md) ([中文](docs/CASES.zh-CN.md)).
+Full narratives (situation, why it looked right, what was changed, practical meaning) and copy-paste commands: [`docs/CASES.md`](docs/CASES.md) ([中文](docs/CASES.zh-CN.md)).
 
 ## Decision rule
 
